@@ -1,14 +1,22 @@
 """Decision Engine for CE/PE/WAIT market analysis.
 
-Analyzes multiple confirmations to determine market setup:
-- 15M trend direction
-- 5M setup confirmation
-- Support/Resistance levels
-- Indicators: MA20/50, Supertrend, RSI, ADX, +DI/-DI, VWAP, Volume, Pivots
-- Option chain: OI, Change OI, Volume
-- CE vs PE strength comparison
+FIVE-STEP DECISION FLOW:
+========================
+STEP 1: Analyze the underlying index (5M + 15M indicators)
+        → Output: BULLISH / BEARISH / NEUTRAL / WAIT
 
-Final output: CE SETUP / PE SETUP / WAIT
+STEP 2: Find nearest options (3 CE + 3 PE around ATM)
+        → Dynamically calculated from live spot price
+
+STEP 3: Check if options CONFIRM or CONTRADICT the underlying direction
+        → If BULLISH: CE should confirm, PE may contradict
+        → If BEARISH: PE should confirm, CE may contradict
+
+STEP 4: Analyze each option (LTP, OI, volume, spread, liquidity)
+        → Each option gets: CONFIRMS / NEUTRAL / CONTRADICTS + reason
+
+STEP 5: Final decision combining all factors
+        → BUY CE / BUY PE / WAIT + preferred contract + confidence
 """
 
 from __future__ import annotations
@@ -18,11 +26,109 @@ from typing import Any, Optional
 from enum import Enum
 
 
+class UnderlyingDirection(Enum):
+    """Underlying market direction from Step 1."""
+    BULLISH = "BULLISH"
+    BEARISH = "BEARISH"
+    NEUTRAL = "NEUTRAL"
+    WAIT = "WAIT"
+
+
+class OptionConfirmation(Enum):
+    """Option confirmation status from Step 3."""
+    CONFIRMS = "CONFIRMS"
+    NEUTRAL = "NEUTRAL"
+    CONTRADICTS = "CONTRADICTS"
+
+
+class FinalAction(Enum):
+    """Final trading action from Step 5."""
+    BUY_CE = "BUY CE"
+    BUY_PE = "BUY PE"
+    WAIT = "WAIT"
+
+
+# Keep MarketSignal for backward compatibility
 class MarketSignal(Enum):
-    """Market signal types."""
+    """Market signal types (backward compatible)."""
     CE = "CE"
     PE = "PE"
     WAIT = "WAIT"
+
+
+@dataclass
+class UnderlyingAnalysis:
+    """Result of Step 1: Underlying index analysis."""
+    direction: UnderlyingDirection
+    direction_5m: str  # bullish / bearish / neutral
+    direction_15m: str  # bullish / bearish / neutral
+    confidence: str  # High / Medium / Low
+    
+    # Indicator values
+    ma20_5m: Optional[float] = None
+    ma50_5m: Optional[float] = None
+    ma20_15m: Optional[float] = None
+    ma50_15m: Optional[float] = None
+    rsi_5m: Optional[float] = None
+    rsi_15m: Optional[float] = None
+    adx_5m: Optional[float] = None
+    adx_15m: Optional[float] = None
+    plus_di_5m: Optional[float] = None
+    minus_di_5m: Optional[float] = None
+    plus_di_15m: Optional[float] = None
+    minus_di_15m: Optional[float] = None
+    supertrend_5m: Optional[str] = None  # bullish / bearish
+    supertrend_15m: Optional[str] = None
+    vwap_5m: Optional[float] = None
+    
+    # Support/Resistance
+    pivot: Optional[float] = None
+    support_1: Optional[float] = None
+    support_2: Optional[float] = None
+    resistance_1: Optional[float] = None
+    resistance_2: Optional[float] = None
+    
+    # Confirmations and conflicts
+    bullish_points: list[str] = field(default_factory=list)
+    bearish_points: list[str] = field(default_factory=list)
+    neutral_points: list[str] = field(default_factory=list)
+    
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "direction": self.direction.value,
+            "direction_5m": self.direction_5m,
+            "direction_15m": self.direction_15m,
+            "confidence": self.confidence,
+            "indicators_5m": {
+                "ma20": self.ma20_5m,
+                "ma50": self.ma50_5m,
+                "rsi": self.rsi_5m,
+                "adx": self.adx_5m,
+                "plus_di": self.plus_di_5m,
+                "minus_di": self.minus_di_5m,
+                "supertrend": self.supertrend_5m,
+                "vwap": self.vwap_5m,
+            },
+            "indicators_15m": {
+                "ma20": self.ma20_15m,
+                "ma50": self.ma50_15m,
+                "rsi": self.rsi_15m,
+                "adx": self.adx_15m,
+                "plus_di": self.plus_di_15m,
+                "minus_di": self.minus_di_15m,
+                "supertrend": self.supertrend_15m,
+            },
+            "support_resistance": {
+                "pivot": self.pivot,
+                "s1": self.support_1,
+                "s2": self.support_2,
+                "r1": self.resistance_1,
+                "r2": self.resistance_2,
+            },
+            "bullish_points": self.bullish_points,
+            "bearish_points": self.bearish_points,
+            "neutral_points": self.neutral_points,
+        }
 
 
 @dataclass
@@ -35,325 +141,436 @@ class MarketDecision:
     confirmations: list[str] = field(default_factory=list)
     conflicts: list[str] = field(default_factory=list)
     
-    # Individual analysis components
-    trend_15m: str = "neutral"  # bullish / bearish / sideways
-    setup_5m: str = "none"  # breakout / breakdown / range
-    trend_strength: str = "weak"  # strong / moderate / weak
-    momentum: str = "neutral"  # bullish / bearish / neutral
+    # Step 1 results
+    underlying_direction: str = "WAIT"  # BULLISH / BEARISH / NEUTRAL / WAIT
+    direction_5m: str = "neutral"
+    direction_15m: str = "neutral"
+    
+    # Legacy fields for backward compatibility
+    trend_15m: str = "neutral"
+    setup_5m: str = "none"
+    trend_strength: str = "weak"
+    momentum: str = "neutral"
     ce_strength: float = 0.0
     pe_strength: float = 0.0
+    
+    # Selected option (populated by flask_app.py)
+    selected_option: dict = field(default_factory=dict)
+    confidence_score: int = 0  # 0-100
+    
+    @property
+    def action(self) -> str:
+        """Return the action string: BUY CE, BUY PE, or WAIT."""
+        if self.signal == MarketSignal.CE:
+            return "BUY CE"
+        elif self.signal == MarketSignal.PE:
+            return "BUY PE"
+        else:
+            return "WAIT"
     
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for JSON response."""
         return {
             "signal": self.signal.value,
+            "action": self.action,
             "confidence": self.confidence,
+            "confidence_score": self.confidence_score,
             "summary": self.summary,
             "reason": self.reason,
             "confirmations": self.confirmations,
             "conflicts": self.conflicts,
+            # Step 1 results
+            "underlying_direction": self.underlying_direction,
+            "direction_5m": self.direction_5m,
+            "direction_15m": self.direction_15m,
+            # Legacy fields
             "trend_15m": self.trend_15m,
             "setup_5m": self.setup_5m,
             "trend_strength": self.trend_strength,
             "momentum": self.momentum,
             "ce_strength": round(self.ce_strength, 2),
             "pe_strength": round(self.pe_strength, 2),
+            "selected_option": self.selected_option,
         }
 
 
-def _analyze_trend(
-    candles_15m: list[dict[str, Any]],
-    indicators_15m: dict[str, Any],
-    spot_price: float
-) -> tuple[str, list[str], list[str]]:
-    """Analyze 15-minute trend direction.
-    
-    Returns:
-        Tuple of (trend, confirmations, conflicts)
-    """
-    confirmations = []
-    conflicts = []
-    bullish_points = 0
-    bearish_points = 0
-    
-    if not candles_15m or not indicators_15m:
-        return "neutral", [], ["Insufficient 15M data"]
-    
-    # MA20/MA50 analysis
-    ma20 = indicators_15m.get("ma20")
-    ma50 = indicators_15m.get("ma50")
-    
-    if ma20 and ma50:
-        if spot_price > ma20 > ma50:
-            confirmations.append("Price above MA20 > MA50 (bullish structure)")
-            bullish_points += 2
-        elif spot_price < ma20 < ma50:
-            confirmations.append("Price below MA20 < MA50 (bearish structure)")
-            bearish_points += 2
-        elif spot_price > ma20:
-            confirmations.append("Price above MA20")
-            bullish_points += 1
-        elif spot_price < ma20:
-            confirmations.append("Price below MA20")
-            bearish_points += 1
-        else:
-            conflicts.append("Price at MA20 (indecision)")
-    
-    # Supertrend
-    st_trend = indicators_15m.get("supertrend_trend")
-    st_value = indicators_15m.get("supertrend")
-    
-    if st_trend:
-        if st_trend == "bullish":
-            confirmations.append("Supertrend bullish")
-            bullish_points += 2
-        else:
-            confirmations.append("Supertrend bearish")
-            bearish_points += 2
-    
-    # ADX + DI
-    adx = indicators_15m.get("adx14")
-    plus_di = indicators_15m.get("plus_di")
-    minus_di = indicators_15m.get("minus_di")
-    
-    if adx and plus_di and minus_di:
-        if adx >= 25:
-            if plus_di > minus_di:
-                confirmations.append(f"Strong trend: ADX={adx:.0f}, +DI > -DI (bullish)")
-                bullish_points += 2
-            else:
-                confirmations.append(f"Strong trend: ADX={adx:.0f}, -DI > +DI (bearish)")
-                bearish_points += 2
-        elif adx >= 20:
-            if plus_di > minus_di:
-                confirmations.append(f"Moderate trend: ADX={adx:.0f}, +DI > -DI")
-                bullish_points += 1
-            else:
-                confirmations.append(f"Moderate trend: ADX={adx:.0f}, -DI > +DI")
-                bearish_points += 1
-        else:
-            conflicts.append(f"Weak/sideways trend: ADX={adx:.0f}")
-    
-    # Determine overall trend
-    diff = bullish_points - bearish_points
-    
-    if diff >= 3:
-        return "bullish", confirmations, conflicts
-    elif diff <= -3:
-        return "bearish", confirmations, conflicts
-    else:
-        if not conflicts:
-            conflicts.append("Mixed signals in 15M trend")
-        return "sideways", confirmations, conflicts
+# ===========================================================================
+# STEP 1: ANALYZE THE UNDERLYING INDEX
+# ===========================================================================
 
 
-def _analyze_setup(
-    candles_5m: list[dict[str, Any]],
+def analyze_underlying_direction(
+    spot_price: float,
     indicators_5m: dict[str, Any],
-    trend_15m: str,
-    spot_price: float
-) -> tuple[str, list[str], list[str]]:
-    """Analyze 5-minute setup for confirmation.
+    indicators_15m: dict[str, Any],
+    pivots: dict[str, Any] | None = None,
+) -> tuple[str, str, str, list[str], list[str]]:
+    """
+    STEP 1: Analyze the underlying index to determine market direction.
+    
+    This is the FIRST and MOST IMPORTANT step.
+    Do NOT analyze options yet - only the underlying index.
+    
+    Args:
+        spot_price: Current index price (NIFTY/BANKNIFTY/SENSEX)
+        indicators_5m: 5-minute timeframe indicators
+        indicators_15m: 15-minute timeframe indicators
+        pivots: Pivot points (optional)
     
     Returns:
-        Tuple of (setup, confirmations, conflicts)
+        Tuple of (direction, direction_5m, direction_15m, bullish_points, bearish_points)
+        direction: BULLISH / BEARISH / NEUTRAL / WAIT
     """
-    confirmations = []
-    conflicts = []
+    bullish_points = []
+    bearish_points = []
+    bullish_score = 0
+    bearish_score = 0
     
-    if not candles_5m or not indicators_5m:
-        return "none", [], ["Insufficient 5M data"]
+    # Check if we have minimum required data
+    if not indicators_5m and not indicators_15m:
+        return "WAIT", "unknown", "unknown", [], ["No indicator data available"]
     
-    # RSI analysis
-    rsi = indicators_5m.get("rsi14")
-    if rsi:
-        if trend_15m == "bullish":
-            if 50 <= rsi <= 70:
-                confirmations.append(f"RSI={rsi:.0f} confirming bullish momentum")
-            elif rsi < 40:
-                conflicts.append(f"RSI={rsi:.0f} diverging from bullish trend")
-            elif rsi > 75:
-                conflicts.append(f"RSI={rsi:.0f} overbought warning")
-        elif trend_15m == "bearish":
-            if 30 <= rsi <= 50:
-                confirmations.append(f"RSI={rsi:.0f} confirming bearish momentum")
-            elif rsi > 60:
-                conflicts.append(f"RSI={rsi:.0f} diverging from bearish trend")
-            elif rsi < 25:
-                conflicts.append(f"RSI={rsi:.0f} oversold warning")
-        else:
-            if 45 <= rsi <= 55:
-                confirmations.append(f"RSI={rsi:.0f} neutral (range-bound)")
+    # ----- 15-MINUTE TIMEFRAME ANALYSIS (Primary trend) -----
+    direction_15m = "neutral"
     
-    # VWAP analysis
-    vwap = indicators_5m.get("vwap")
-    if vwap and spot_price:
-        vwap_diff_pct = ((spot_price - vwap) / vwap) * 100 if vwap > 0 else 0
+    if indicators_15m and not indicators_15m.get("error"):
+        # MA20/MA50 Analysis
+        ma20_15m = indicators_15m.get("ma20")
+        ma50_15m = indicators_15m.get("ma50")
         
-        if trend_15m == "bullish" and spot_price > vwap:
-            confirmations.append(f"Price {vwap_diff_pct:+.2f}% above VWAP")
-        elif trend_15m == "bearish" and spot_price < vwap:
-            confirmations.append(f"Price {vwap_diff_pct:+.2f}% below VWAP")
-        elif trend_15m == "bullish" and spot_price < vwap:
-            conflicts.append("Price below VWAP despite bullish trend")
-        elif trend_15m == "bearish" and spot_price > vwap:
-            conflicts.append("Price above VWAP despite bearish trend")
-    
-    # Volume analysis
-    volume_data = indicators_5m.get("volume", {})
-    vol_signal = volume_data.get("signal", "neutral")
-    vol_ratio = volume_data.get("ratio", 1.0)
-    
-    if vol_signal in ["high", "above_average"]:
-        confirmations.append(f"Volume {vol_ratio:.1f}x average (strong participation)")
-    elif vol_signal == "low":
-        conflicts.append(f"Volume {vol_ratio:.1f}x average (weak participation)")
-    
-    # Supertrend confirmation
-    st_trend = indicators_5m.get("supertrend_trend")
-    if st_trend:
-        if (trend_15m == "bullish" and st_trend == "bullish") or \
-           (trend_15m == "bearish" and st_trend == "bearish"):
-            confirmations.append(f"5M Supertrend confirms {trend_15m} trend")
-        elif trend_15m != "sideways" and st_trend != trend_15m:
-            conflicts.append(f"5M Supertrend {st_trend} conflicts with 15M {trend_15m}")
-    
-    # Determine setup type
-    if len(confirmations) >= 3 and len(conflicts) <= 1:
-        if trend_15m == "bullish":
-            return "breakout", confirmations, conflicts
-        elif trend_15m == "bearish":
-            return "breakdown", confirmations, conflicts
-    
-    if len(conflicts) > len(confirmations):
-        return "none", confirmations, conflicts
-    
-    return "range", confirmations, conflicts
-
-
-def _analyze_option_chain(
-    option_chain: list[dict[str, Any]],
-    spot_price: float,
-    atm_strike: float
-) -> tuple[float, float, list[str], list[str]]:
-    """Analyze option chain for CE/PE strength.
-    
-    Returns:
-        Tuple of (ce_strength, pe_strength, confirmations, conflicts)
-    """
-    confirmations = []
-    conflicts = []
-    ce_strength = 0.0
-    pe_strength = 0.0
-    
-    if not option_chain:
-        return 0.0, 0.0, [], ["No option chain data"]
-    
-    # Analyze near-ATM strikes (ATM ± 2 strikes)
-    near_atm = [
-        item for item in option_chain
-        if abs(item.get("strike", 0) - atm_strike) <= 200  # Adjust based on index
-    ]
-    
-    if not near_atm:
-        return 0.0, 0.0, [], ["No near-ATM options found"]
-    
-    # Sum OI and change OI
-    total_ce_oi = sum(item.get("ce_oi", 0) or 0 for item in near_atm)
-    total_pe_oi = sum(item.get("pe_oi", 0) or 0 for item in near_atm)
-    total_ce_change_oi = sum(item.get("ce_change_oi", 0) or 0 for item in near_atm)
-    total_pe_change_oi = sum(item.get("pe_change_oi", 0) or 0 for item in near_atm)
-    total_ce_volume = sum(item.get("ce_volume", 0) or 0 for item in near_atm)
-    total_pe_volume = sum(item.get("pe_volume", 0) or 0 for item in near_atm)
-    
-    # OI Analysis (higher PE OI = support, higher CE OI = resistance)
-    total_oi = total_ce_oi + total_pe_oi
-    if total_oi > 0:
-        ce_oi_pct = (total_ce_oi / total_oi) * 100
-        pe_oi_pct = (total_pe_oi / total_oi) * 100
+        if ma20_15m and ma50_15m and spot_price:
+            if spot_price > ma20_15m > ma50_15m:
+                bullish_points.append("15M: Price > MA20 > MA50 (bullish structure)")
+                bullish_score += 3
+            elif spot_price < ma20_15m < ma50_15m:
+                bearish_points.append("15M: Price < MA20 < MA50 (bearish structure)")
+                bearish_score += 3
+            elif spot_price > ma20_15m:
+                bullish_points.append("15M: Price above MA20")
+                bullish_score += 1
+            elif spot_price < ma20_15m:
+                bearish_points.append("15M: Price below MA20")
+                bearish_score += 1
         
-        if pe_oi_pct > 55:
-            confirmations.append(f"PE OI dominance ({pe_oi_pct:.0f}%) suggests support")
-            ce_strength += 1
-        elif ce_oi_pct > 55:
-            confirmations.append(f"CE OI dominance ({ce_oi_pct:.0f}%) suggests resistance")
-            pe_strength += 1
-    
-    # Change in OI Analysis
-    # CE buildup (positive) = bearish (writers expecting down)
-    # PE buildup (positive) = bullish (writers expecting up)
-    # CE unwinding (negative) = bullish
-    # PE unwinding (negative) = bearish
-    
-    if total_ce_change_oi > 0 and total_pe_change_oi < 0:
-        confirmations.append("CE writing + PE unwinding = bearish pressure")
-        pe_strength += 2
-    elif total_pe_change_oi > 0 and total_ce_change_oi < 0:
-        confirmations.append("PE writing + CE unwinding = bullish pressure")
-        ce_strength += 2
-    elif total_ce_change_oi > 0 and total_pe_change_oi > 0:
-        # Both adding - check which is more
-        if abs(total_ce_change_oi) > abs(total_pe_change_oi) * 1.5:
-            confirmations.append("Significant CE writing = resistance building")
-            pe_strength += 1
-        elif abs(total_pe_change_oi) > abs(total_ce_change_oi) * 1.5:
-            confirmations.append("Significant PE writing = support building")
-            ce_strength += 1
+        # RSI Analysis
+        rsi_15m = indicators_15m.get("rsi")
+        if rsi_15m is not None:
+            if rsi_15m >= 60:
+                bullish_points.append(f"15M: RSI={rsi_15m:.0f} (bullish momentum)")
+                bullish_score += 2
+            elif rsi_15m <= 40:
+                bearish_points.append(f"15M: RSI={rsi_15m:.0f} (bearish momentum)")
+                bearish_score += 2
+        
+        # ADX + DI Analysis
+        adx_15m = indicators_15m.get("adx")
+        plus_di_15m = indicators_15m.get("plus_di")
+        minus_di_15m = indicators_15m.get("minus_di")
+        
+        if adx_15m is not None and plus_di_15m is not None and minus_di_15m is not None:
+            if adx_15m >= 25:  # Strong trend
+                if plus_di_15m > minus_di_15m:
+                    bullish_points.append(f"15M: ADX={adx_15m:.0f}, +DI > -DI (strong bullish trend)")
+                    bullish_score += 3
+                else:
+                    bearish_points.append(f"15M: ADX={adx_15m:.0f}, -DI > +DI (strong bearish trend)")
+                    bearish_score += 3
+            elif adx_15m >= 20:  # Moderate trend
+                if plus_di_15m > minus_di_15m:
+                    bullish_points.append(f"15M: ADX={adx_15m:.0f}, +DI > -DI (moderate bullish)")
+                    bullish_score += 1
+                else:
+                    bearish_points.append(f"15M: ADX={adx_15m:.0f}, -DI > +DI (moderate bearish)")
+                    bearish_score += 1
+        
+        # Supertrend Analysis
+        supertrend_15m = indicators_15m.get("supertrend_signal")
+        if supertrend_15m:
+            if supertrend_15m.lower() == "buy":
+                bullish_points.append("15M: Supertrend BUY signal")
+                bullish_score += 2
+            elif supertrend_15m.lower() == "sell":
+                bearish_points.append("15M: Supertrend SELL signal")
+                bearish_score += 2
+        
+        # Determine 15M direction
+        diff_15m = bullish_score - bearish_score
+        if diff_15m >= 4:
+            direction_15m = "bullish"
+        elif diff_15m <= -4:
+            direction_15m = "bearish"
         else:
-            conflicts.append("Mixed OI changes in CE and PE")
+            direction_15m = "neutral"
     
-    # Volume Analysis
-    if total_ce_volume + total_pe_volume > 0:
-        if total_ce_volume > total_pe_volume * 1.5:
-            confirmations.append("Higher CE volume activity")
-        elif total_pe_volume > total_ce_volume * 1.5:
-            confirmations.append("Higher PE volume activity")
+    # ----- 5-MINUTE TIMEFRAME ANALYSIS (Confirmation/Setup) -----
+    direction_5m = "neutral"
+    score_5m_bullish = 0
+    score_5m_bearish = 0
     
-    # Normalize strengths
-    max_strength = max(ce_strength, pe_strength, 1)
-    ce_strength = (ce_strength / max_strength) * 100
-    pe_strength = (pe_strength / max_strength) * 100
+    if indicators_5m and not indicators_5m.get("error"):
+        # MA20/MA50 Analysis
+        ma20_5m = indicators_5m.get("ma20")
+        ma50_5m = indicators_5m.get("ma50")
+        
+        if ma20_5m and ma50_5m and spot_price:
+            if spot_price > ma20_5m > ma50_5m:
+                bullish_points.append("5M: Price > MA20 > MA50 (bullish confirmation)")
+                score_5m_bullish += 2
+            elif spot_price < ma20_5m < ma50_5m:
+                bearish_points.append("5M: Price < MA20 < MA50 (bearish confirmation)")
+                score_5m_bearish += 2
+        
+        # RSI Analysis
+        rsi_5m = indicators_5m.get("rsi")
+        if rsi_5m is not None:
+            if rsi_5m >= 55:
+                bullish_points.append(f"5M: RSI={rsi_5m:.0f} (bullish)")
+                score_5m_bullish += 1
+            elif rsi_5m <= 45:
+                bearish_points.append(f"5M: RSI={rsi_5m:.0f} (bearish)")
+                score_5m_bearish += 1
+        
+        # ADX + DI Analysis
+        adx_5m = indicators_5m.get("adx")
+        plus_di_5m = indicators_5m.get("plus_di")
+        minus_di_5m = indicators_5m.get("minus_di")
+        
+        if adx_5m is not None and plus_di_5m is not None and minus_di_5m is not None:
+            if adx_5m >= 20:
+                if plus_di_5m > minus_di_5m:
+                    bullish_points.append(f"5M: +DI > -DI (bullish momentum)")
+                    score_5m_bullish += 1
+                else:
+                    bearish_points.append(f"5M: -DI > +DI (bearish momentum)")
+                    score_5m_bearish += 1
+        
+        # Supertrend Analysis
+        supertrend_5m = indicators_5m.get("supertrend_signal")
+        if supertrend_5m:
+            if supertrend_5m.lower() == "buy":
+                bullish_points.append("5M: Supertrend BUY")
+                score_5m_bullish += 2
+            elif supertrend_5m.lower() == "sell":
+                bearish_points.append("5M: Supertrend SELL")
+                score_5m_bearish += 2
+        
+        # VWAP Analysis (only when available)
+        vwap_5m = indicators_5m.get("vwap")
+        if vwap_5m and spot_price:
+            if spot_price > vwap_5m:
+                bullish_points.append(f"5M: Price above VWAP ({vwap_5m:.0f})")
+                score_5m_bullish += 1
+            elif spot_price < vwap_5m:
+                bearish_points.append(f"5M: Price below VWAP ({vwap_5m:.0f})")
+                score_5m_bearish += 1
+        
+        # Determine 5M direction
+        diff_5m = score_5m_bullish - score_5m_bearish
+        if diff_5m >= 3:
+            direction_5m = "bullish"
+        elif diff_5m <= -3:
+            direction_5m = "bearish"
+        else:
+            direction_5m = "neutral"
     
-    return ce_strength, pe_strength, confirmations, conflicts
-
-
-def _analyze_levels(
-    spot_price: float,
-    pivots: dict[str, float] | None,
-    support: float,
-    resistance: float
-) -> list[str]:
-    """Analyze price position relative to key levels."""
-    notes = []
+    # Add 5M scores to total
+    bullish_score += score_5m_bullish
+    bearish_score += score_5m_bearish
     
+    # ----- PIVOT / SUPPORT-RESISTANCE ANALYSIS -----
     if pivots:
-        pivot = pivots.get("pivot", 0)
-        r1 = pivots.get("r1", 0)
-        s1 = pivots.get("s1", 0)
+        pivot = pivots.get("pivot")
+        r1 = pivots.get("r1")
+        s1 = pivots.get("s1")
         
-        if spot_price > pivot:
-            if spot_price < r1:
-                notes.append(f"Above pivot ({pivot:.0f}), testing R1 ({r1:.0f})")
+        if pivot and spot_price:
+            if spot_price > pivot:
+                bullish_points.append(f"Above pivot ({pivot:.0f})")
+                bullish_score += 1
+                if r1 and spot_price > r1:
+                    bullish_points.append(f"Above R1 ({r1:.0f}) - bullish territory")
+                    bullish_score += 1
             else:
-                notes.append(f"Above R1 ({r1:.0f}) - bullish territory")
+                bearish_points.append(f"Below pivot ({pivot:.0f})")
+                bearish_score += 1
+                if s1 and spot_price < s1:
+                    bearish_points.append(f"Below S1 ({s1:.0f}) - bearish territory")
+                    bearish_score += 1
+    
+    # ----- FINAL DIRECTION DETERMINATION -----
+    total_diff = bullish_score - bearish_score
+    
+    # Both timeframes should agree for a strong signal
+    if direction_15m == "bullish" and direction_5m == "bullish" and total_diff >= 6:
+        direction = "BULLISH"
+    elif direction_15m == "bearish" and direction_5m == "bearish" and total_diff <= -6:
+        direction = "BEARISH"
+    elif direction_15m == "bullish" and total_diff >= 4:
+        direction = "BULLISH"
+    elif direction_15m == "bearish" and total_diff <= -4:
+        direction = "BEARISH"
+    elif abs(total_diff) <= 2:
+        direction = "NEUTRAL"
+    elif direction_15m != direction_5m and direction_15m != "neutral" and direction_5m != "neutral":
+        # Conflicting signals between timeframes
+        direction = "WAIT"
+    else:
+        direction = "NEUTRAL"
+    
+    return direction, direction_5m, direction_15m, bullish_points, bearish_points
+
+
+# ===========================================================================
+# STEP 3: CHECK IF OPTIONS CONFIRM THE UNDERLYING
+# ===========================================================================
+
+
+def analyze_option_confirmation(
+    option: dict[str, Any],
+    underlying_direction: str,
+    atm_strike: float,
+) -> tuple[str, str]:
+    """
+    STEP 3: Check if a single option CONFIRMS or CONTRADICTS the underlying.
+    
+    Args:
+        option: Option data (strike, ltp, oi, volume, etc.)
+        underlying_direction: BULLISH / BEARISH / NEUTRAL / WAIT
+        atm_strike: Current ATM strike
+    
+    Returns:
+        Tuple of (confirmation_status, reason)
+        confirmation_status: CONFIRMS / NEUTRAL / CONTRADICTS
+    """
+    opt_type = option.get("option_type", "").upper()
+    strike = option.get("strike", 0)
+    ltp = option.get("ltp")
+    oi = option.get("oi")
+    change_oi = option.get("change_oi")
+    volume = option.get("volume")
+    liquidity_score = option.get("liquidity_score", 0)
+    spread = option.get("spread")
+    
+    reasons = []
+    confirm_score = 0
+    
+    # Check liquidity first - if poor, can't trade
+    if liquidity_score is not None:
+        if liquidity_score >= 7:
+            reasons.append("Excellent liquidity")
+            confirm_score += 2
+        elif liquidity_score >= 5:
+            reasons.append("Good liquidity")
+            confirm_score += 1
+        elif liquidity_score >= 3:
+            reasons.append("Moderate liquidity")
         else:
-            if spot_price > s1:
-                notes.append(f"Below pivot ({pivot:.0f}), testing S1 ({s1:.0f})")
-            else:
-                notes.append(f"Below S1 ({s1:.0f}) - bearish territory")
+            reasons.append("Poor liquidity")
+            confirm_score -= 2
     
-    if support and resistance:
-        range_size = resistance - support
-        if range_size > 0:
-            position_pct = ((spot_price - support) / range_size) * 100
-            if position_pct >= 80:
-                notes.append(f"Near resistance zone ({resistance:.0f})")
-            elif position_pct <= 20:
-                notes.append(f"Near support zone ({support:.0f})")
-            else:
-                notes.append(f"Mid-range between S({support:.0f}) and R({resistance:.0f})")
+    # Check OI (high OI = more interest)
+    if oi is not None:
+        if oi >= 500000:
+            reasons.append("High OI")
+            confirm_score += 1
+        elif oi >= 100000:
+            reasons.append("Decent OI")
+        elif oi > 0:
+            reasons.append("Low OI")
+            confirm_score -= 1
     
-    return notes
+    # Check Volume (high volume = activity)
+    if volume is not None:
+        if volume >= 100000:
+            reasons.append("High volume")
+            confirm_score += 1
+        elif volume >= 10000:
+            reasons.append("Moderate volume")
+        elif volume > 0:
+            reasons.append("Low volume")
+    
+    # Check Change in OI
+    if change_oi is not None:
+        if opt_type == "CE":
+            # For CE: if underlying is bullish, unwinding (negative change) is good
+            # Writing (positive change) means resistance
+            if underlying_direction == "BULLISH":
+                if change_oi < 0:
+                    reasons.append("CE unwinding (bullish)")
+                    confirm_score += 1
+                elif change_oi > 50000:
+                    reasons.append("Heavy CE writing (resistance)")
+                    confirm_score -= 1
+        elif opt_type == "PE":
+            # For PE: if underlying is bearish, unwinding is good
+            # Writing means support
+            if underlying_direction == "BEARISH":
+                if change_oi < 0:
+                    reasons.append("PE unwinding (bearish)")
+                    confirm_score += 1
+                elif change_oi > 50000:
+                    reasons.append("Heavy PE writing (support)")
+                    confirm_score -= 1
+    
+    # Check spread (tighter is better)
+    if spread is not None:
+        if spread <= 2:
+            reasons.append("Tight spread")
+            confirm_score += 1
+        elif spread >= 10:
+            reasons.append("Wide spread")
+            confirm_score -= 1
+    
+    # Check ATM proximity
+    if atm_strike and strike:
+        if strike == atm_strike:
+            reasons.append("ATM strike")
+            confirm_score += 1
+    
+    # Determine confirmation based on underlying direction and option type
+    if underlying_direction == "BULLISH":
+        if opt_type == "CE":
+            # CE should confirm bullish
+            if confirm_score >= 3:
+                status = "CONFIRMS"
+            elif confirm_score >= 1:
+                status = "NEUTRAL"
+            else:
+                status = "CONTRADICTS"
+        else:  # PE
+            # PE contradicts bullish (unless unwinding)
+            if confirm_score >= 2:
+                status = "NEUTRAL"
+            else:
+                status = "CONTRADICTS"
+    
+    elif underlying_direction == "BEARISH":
+        if opt_type == "PE":
+            # PE should confirm bearish
+            if confirm_score >= 3:
+                status = "CONFIRMS"
+            elif confirm_score >= 1:
+                status = "NEUTRAL"
+            else:
+                status = "CONTRADICTS"
+        else:  # CE
+            # CE contradicts bearish
+            if confirm_score >= 2:
+                status = "NEUTRAL"
+            else:
+                status = "CONTRADICTS"
+    
+    else:  # NEUTRAL or WAIT
+        status = "NEUTRAL"
+        reasons.append("Underlying direction unclear")
+    
+    reason_str = ", ".join(reasons) if reasons else "No specific factors"
+    return status, reason_str
+
+
+# ===========================================================================
+# STEP 4 & 5: FINAL DECISION
+# ===========================================================================
 
 
 def get_market_decision(
@@ -365,9 +582,17 @@ def get_market_decision(
     option_chain: list[dict[str, Any]],
     atm_strike: float,
     support: float = 0.0,
-    resistance: float = 0.0
+    resistance: float = 0.0,
+    pivots: dict[str, Any] | None = None,
 ) -> MarketDecision:
-    """Generate market decision with CE/PE/WAIT signal.
+    """
+    Generate market decision using the 5-STEP FLOW.
+    
+    STEP 1: Analyze underlying index (5M + 15M) → BULLISH/BEARISH/NEUTRAL/WAIT
+    STEP 2: Find nearest options (already done by caller)
+    STEP 3: Check if options confirm the underlying direction
+    STEP 4: Analyze each option
+    STEP 5: Final decision (BUY CE / BUY PE / WAIT)
     
     Args:
         spot_price: Current underlying price.
@@ -379,6 +604,7 @@ def get_market_decision(
         atm_strike: ATM strike price.
         support: Support level.
         resistance: Resistance level.
+        pivots: Pivot points dict.
         
     Returns:
         MarketDecision with signal, confidence, and analysis.
@@ -386,108 +612,129 @@ def get_market_decision(
     all_confirmations = []
     all_conflicts = []
     
-    # 1. Analyze 15M trend
-    trend_15m, trend_confirms, trend_conflicts = _analyze_trend(
-        candles_15m, indicators_15m, spot_price
-    )
-    all_confirmations.extend(trend_confirms)
-    all_conflicts.extend(trend_conflicts)
+    # =========================================================================
+    # STEP 1: ANALYZE THE UNDERLYING INDEX FIRST
+    # =========================================================================
+    # This is the FIRST and MOST IMPORTANT step.
+    # Do NOT analyze options yet - only the underlying index.
     
-    # 2. Analyze 5M setup
-    setup_5m, setup_confirms, setup_conflicts = _analyze_setup(
-        candles_5m, indicators_5m, trend_15m, spot_price
-    )
-    all_confirmations.extend(setup_confirms)
-    all_conflicts.extend(setup_conflicts)
+    underlying_direction, direction_5m, direction_15m, bullish_points, bearish_points = \
+        analyze_underlying_direction(
+            spot_price=spot_price,
+            indicators_5m=indicators_5m,
+            indicators_15m=indicators_15m,
+            pivots=pivots,
+        )
     
-    # 3. Analyze option chain
-    ce_strength, pe_strength, oi_confirms, oi_conflicts = _analyze_option_chain(
-        option_chain, spot_price, atm_strike
-    )
-    all_confirmations.extend(oi_confirms)
-    all_conflicts.extend(oi_conflicts)
+    # Add analysis points to confirmations/conflicts
+    all_confirmations.extend(bullish_points)
+    all_confirmations.extend(bearish_points)
     
-    # 4. Analyze levels
-    pivots = indicators_5m.get("pivots") if indicators_5m else None
-    level_notes = _analyze_levels(spot_price, pivots, support, resistance)
-    all_confirmations.extend(level_notes)
+    # =========================================================================
+    # STEP 3 & 4: ANALYZE OPTIONS (if underlying has clear direction)
+    # =========================================================================
+    # Only analyze options AFTER we know the underlying direction.
     
-    # 5. Calculate final decision
-    bullish_score = 0
-    bearish_score = 0
+    ce_strength = 0.0
+    pe_strength = 0.0
+    ce_confirming = 0
+    pe_confirming = 0
     
-    # Trend contribution
-    if trend_15m == "bullish":
-        bullish_score += 3
-    elif trend_15m == "bearish":
-        bearish_score += 3
-    
-    # Setup contribution
-    if setup_5m == "breakout":
-        bullish_score += 2
-    elif setup_5m == "breakdown":
-        bearish_score += 2
-    
-    # Option chain contribution
-    if ce_strength > pe_strength + 20:
-        bullish_score += 2
-    elif pe_strength > ce_strength + 20:
-        bearish_score += 2
-    
-    # Indicator contributions
-    if indicators_5m:
-        rsi = indicators_5m.get("rsi14")
-        if rsi:
-            if rsi > 55:
-                bullish_score += 1
-            elif rsi < 45:
-                bearish_score += 1
+    if option_chain and underlying_direction in ("BULLISH", "BEARISH"):
+        # Analyze option chain for confirmation
+        for opt in option_chain:
+            opt_type = opt.get("instrument_type", "").upper()
+            
+            # Get confirmation status
+            status, reason = analyze_option_confirmation(opt, underlying_direction, atm_strike)
+            
+            if opt_type == "CE":
+                if status == "CONFIRMS":
+                    ce_confirming += 1
+                    ce_strength += 1
+                    all_confirmations.append(f"CE {opt.get('strike')} confirms: {reason}")
+                elif status == "CONTRADICTS":
+                    all_conflicts.append(f"CE {opt.get('strike')} contradicts: {reason}")
+            elif opt_type == "PE":
+                if status == "CONFIRMS":
+                    pe_confirming += 1
+                    pe_strength += 1
+                    all_confirmations.append(f"PE {opt.get('strike')} confirms: {reason}")
+                elif status == "CONTRADICTS":
+                    all_conflicts.append(f"PE {opt.get('strike')} contradicts: {reason}")
         
-        st_trend = indicators_5m.get("supertrend_trend")
-        if st_trend == "bullish":
-            bullish_score += 1
-        elif st_trend == "bearish":
-            bearish_score += 1
+        # Normalize strengths
+        ce_strength = min(100, ce_strength * 25)
+        pe_strength = min(100, pe_strength * 25)
     
-    # Determine signal and confidence
-    score_diff = bullish_score - bearish_score
+    # =========================================================================
+    # STEP 5: FINAL DECISION
+    # =========================================================================
+    # Combine underlying direction + option confirmation + conflicts
+    
     total_confirmations = len(all_confirmations)
     total_conflicts = len(all_conflicts)
     
-    # Decision logic
-    if score_diff >= 5 and total_conflicts <= 2:
-        signal = MarketSignal.CE
-        confidence = "High" if score_diff >= 7 else "Medium"
-        summary = "🟢 CE SETUP - Multiple bullish confirmations"
-        reason = f"Bullish trend with {total_confirmations} confirmations. " + \
-                 f"15M trend: {trend_15m}, 5M setup: {setup_5m}."
-    elif score_diff <= -5 and total_conflicts <= 2:
-        signal = MarketSignal.PE
-        confidence = "High" if score_diff <= -7 else "Medium"
-        summary = "🔴 PE SETUP - Multiple bearish confirmations"
-        reason = f"Bearish trend with {total_confirmations} confirmations. " + \
-                 f"15M trend: {trend_15m}, 5M setup: {setup_5m}."
-    elif abs(score_diff) >= 3 and total_conflicts <= 3:
-        if score_diff > 0:
+    # Decision logic based on underlying direction
+    if underlying_direction == "BULLISH":
+        # Underlying is bullish - check if CE confirms
+        if ce_confirming >= 2 and total_conflicts <= 2:
+            signal = MarketSignal.CE
+            confidence = "High" if ce_confirming >= 3 else "Medium"
+            summary = "🟢 BUY CE - Bullish underlying with CE confirmation"
+            reason = f"Underlying is BULLISH (5M: {direction_5m}, 15M: {direction_15m}). " + \
+                     f"{ce_confirming} CE options confirm the move."
+        elif ce_confirming >= 1 and total_conflicts <= 3:
             signal = MarketSignal.CE
             confidence = "Low"
-            summary = "🟢 CE SETUP (developing) - Watch for more confirmations"
+            summary = "🟢 BUY CE (developing) - Bullish but weak CE confirmation"
+            reason = f"Underlying is BULLISH but only {ce_confirming} CE options confirm. " + \
+                     f"Watch for stronger confirmation."
         else:
+            # Underlying bullish but CE doesn't confirm - WAIT
+            signal = MarketSignal.WAIT
+            confidence = "N/A"
+            summary = "🟡 WAIT - Bullish underlying but CE options do not confirm"
+            reason = f"Underlying is BULLISH but CE options not confirming. " + \
+                     f"Do not force the trade."
+            all_conflicts.append("CE options not confirming bullish move")
+    
+    elif underlying_direction == "BEARISH":
+        # Underlying is bearish - check if PE confirms
+        if pe_confirming >= 2 and total_conflicts <= 2:
+            signal = MarketSignal.PE
+            confidence = "High" if pe_confirming >= 3 else "Medium"
+            summary = "🔴 BUY PE - Bearish underlying with PE confirmation"
+            reason = f"Underlying is BEARISH (5M: {direction_5m}, 15M: {direction_15m}). " + \
+                     f"{pe_confirming} PE options confirm the move."
+        elif pe_confirming >= 1 and total_conflicts <= 3:
             signal = MarketSignal.PE
             confidence = "Low"
-            summary = "🔴 PE SETUP (developing) - Watch for more confirmations"
-        reason = f"Setup developing but not fully confirmed. " + \
-                 f"{total_conflicts} conflicting signals present."
-    else:
+            summary = "🔴 BUY PE (developing) - Bearish but weak PE confirmation"
+            reason = f"Underlying is BEARISH but only {pe_confirming} PE options confirm. " + \
+                     f"Watch for stronger confirmation."
+        else:
+            # Underlying bearish but PE doesn't confirm - WAIT
+            signal = MarketSignal.WAIT
+            confidence = "N/A"
+            summary = "🟡 WAIT - Bearish underlying but PE options do not confirm"
+            reason = f"Underlying is BEARISH but PE options not confirming. " + \
+                     f"Do not force the trade."
+            all_conflicts.append("PE options not confirming bearish move")
+    
+    elif underlying_direction == "NEUTRAL":
         signal = MarketSignal.WAIT
         confidence = "N/A"
-        summary = "🟡 WAIT - No clear setup"
-        reason = f"Mixed signals: {total_conflicts} conflicts vs {total_confirmations} confirmations. " + \
-                 f"15M trend: {trend_15m}, 5M setup: {setup_5m}. Avoid trading."
+        summary = "🟡 WAIT - Underlying direction is NEUTRAL"
+        reason = f"No clear trend in underlying. 5M: {direction_5m}, 15M: {direction_15m}. " + \
+                 f"Avoid trading until direction is clear."
     
-    # Get trend strength from indicators
-    trend_strength = indicators_15m.get("trend_strength", "weak") if indicators_15m else "weak"
-    momentum = indicators_5m.get("momentum", "neutral") if indicators_5m else "neutral"
+    else:  # WAIT or conflicting
+        signal = MarketSignal.WAIT
+        confidence = "N/A"
+        summary = "🟡 WAIT - Conflicting signals or insufficient data"
+        reason = f"Cannot determine clear direction. " + \
+                 f"5M: {direction_5m}, 15M: {direction_15m}. Wait for clarity."
     
     return MarketDecision(
         signal=signal,
@@ -496,10 +743,15 @@ def get_market_decision(
         reason=reason,
         confirmations=all_confirmations,
         conflicts=all_conflicts,
-        trend_15m=trend_15m,
-        setup_5m=setup_5m,
-        trend_strength=trend_strength,
-        momentum=momentum,
+        # Step 1 results
+        underlying_direction=underlying_direction,
+        direction_5m=direction_5m,
+        direction_15m=direction_15m,
+        # Legacy fields
+        trend_15m=direction_15m,
+        setup_5m=direction_5m,
+        trend_strength="strong" if confidence == "High" else "moderate" if confidence == "Medium" else "weak",
+        momentum=direction_5m,
         ce_strength=ce_strength,
         pe_strength=pe_strength,
     )

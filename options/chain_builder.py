@@ -89,6 +89,15 @@ def get_nearest_options(
         elif opt_type == "PE":
             strike_map[strike]["pe"] = item
     
+    # Helper to return None for zero or missing values
+    def _or_null(val, allow_zero=False):
+        """Return None if value is missing/invalid, else return value."""
+        if val is None:
+            return None
+        if not allow_zero and val == 0:
+            return None
+        return val
+    
     # Build CE list (ATM and OTM calls)
     for strike in ce_strikes:
         if strike in strike_map and strike_map[strike]["ce"]:
@@ -99,17 +108,17 @@ def get_nearest_options(
                 "instrument_token": ce_data.get("instrument_token"),
                 "expiry": ce_data.get("expiry"),
                 "option_type": "CE",
-                "ltp": ce_data.get("ltp", 0),
-                "change": ce_data.get("change", 0),
-                "oi": ce_data.get("oi", 0),
-                "change_oi": ce_data.get("change_oi", 0),
-                "volume": ce_data.get("volume", 0),
-                "bid": ce_data.get("bid", 0),
-                "ask": ce_data.get("ask", 0),
-                "bid_qty": ce_data.get("bid_qty", 0),
-                "ask_qty": ce_data.get("ask_qty", 0),
-                "spread": ce_data.get("spread", 0),
-                "iv": ce_data.get("iv"),
+                "ltp": _or_null(ce_data.get("ltp")),
+                "change": _or_null(ce_data.get("change"), allow_zero=True),  # Change can be 0
+                "oi": _or_null(ce_data.get("oi"), allow_zero=True),  # OI can be 0 for new contracts
+                "change_oi": _or_null(ce_data.get("change_oi"), allow_zero=True),  # Change OI can be 0
+                "volume": _or_null(ce_data.get("volume"), allow_zero=True),  # Volume can be 0
+                "bid": _or_null(ce_data.get("bid")),
+                "ask": _or_null(ce_data.get("ask")),
+                "bid_qty": _or_null(ce_data.get("bid_qty")),
+                "ask_qty": _or_null(ce_data.get("ask_qty")),
+                "spread": _or_null(ce_data.get("spread"), allow_zero=True),  # Spread can be 0
+                "iv": ce_data.get("iv"),  # IV is already None if missing
             })
     
     # Build PE list (ATM and OTM puts)
@@ -122,16 +131,16 @@ def get_nearest_options(
                 "instrument_token": pe_data.get("instrument_token"),
                 "expiry": pe_data.get("expiry"),
                 "option_type": "PE",
-                "ltp": pe_data.get("ltp", 0),
-                "change": pe_data.get("change", 0),
-                "oi": pe_data.get("oi", 0),
-                "change_oi": pe_data.get("change_oi", 0),
-                "volume": pe_data.get("volume", 0),
-                "bid": pe_data.get("bid", 0),
-                "ask": pe_data.get("ask", 0),
-                "bid_qty": pe_data.get("bid_qty", 0),
-                "ask_qty": pe_data.get("ask_qty", 0),
-                "spread": pe_data.get("spread", 0),
+                "ltp": _or_null(pe_data.get("ltp")),
+                "change": _or_null(pe_data.get("change"), allow_zero=True),
+                "oi": _or_null(pe_data.get("oi"), allow_zero=True),
+                "change_oi": _or_null(pe_data.get("change_oi"), allow_zero=True),
+                "volume": _or_null(pe_data.get("volume"), allow_zero=True),
+                "bid": _or_null(pe_data.get("bid")),
+                "ask": _or_null(pe_data.get("ask")),
+                "bid_qty": _or_null(pe_data.get("bid_qty")),
+                "ask_qty": _or_null(pe_data.get("ask_qty")),
+                "spread": _or_null(pe_data.get("spread"), allow_zero=True),
                 "iv": pe_data.get("iv"),
             })
     
@@ -203,6 +212,14 @@ def build_option_chain(
         logger.error("build_option_chain: quote fetch failed: %s", exc)
         return instruments
     
+    # Helper to return None for missing values
+    def _or_null(val, allow_zero=False):
+        if val is None:
+            return None
+        if not allow_zero and val == 0:
+            return None
+        return val
+    
     # Merge quote data into instruments
     enriched = []
     
@@ -213,34 +230,42 @@ def build_option_chain(
         
         quote = all_quotes.get(quote_key, {})
         
-        # Calculate spread
-        bid = quote.get("depth", {}).get("buy", [{}])[0].get("price", 0)
-        ask = quote.get("depth", {}).get("sell", [{}])[0].get("price", 0)
-        bid_qty = quote.get("depth", {}).get("buy", [{}])[0].get("quantity", 0)
-        ask_qty = quote.get("depth", {}).get("sell", [{}])[0].get("quantity", 0)
-        spread = ask - bid if ask and bid else 0
+        # Calculate spread (returns None if no bid/ask)
+        depth_buy = quote.get("depth", {}).get("buy", [{}])
+        depth_sell = quote.get("depth", {}).get("sell", [{}])
+        bid = depth_buy[0].get("price") if depth_buy else None
+        ask = depth_sell[0].get("price") if depth_sell else None
+        bid_qty = depth_buy[0].get("quantity") if depth_buy else None
+        ask_qty = depth_sell[0].get("quantity") if depth_sell else None
+        spread = round(ask - bid, 2) if (ask and bid) else None
         
         # Calculate change
-        ltp = quote.get("last_price", 0)
-        prev_close = quote.get("ohlc", {}).get("close", 0)
-        change = ltp - prev_close if prev_close else 0
-        change_pct = (change / prev_close * 100) if prev_close else 0
+        ltp = quote.get("last_price")
+        prev_close = quote.get("ohlc", {}).get("close")
+        change = round(ltp - prev_close, 2) if (ltp and prev_close) else None
+        change_pct = round((change / prev_close * 100), 2) if (change and prev_close) else None
+        
+        # OI change - can be 0
+        oi = quote.get("oi")
+        oi_day_high = quote.get("oi_day_high")
+        oi_day_low = quote.get("oi_day_low")
+        change_oi = (oi_day_high - oi_day_low) if (oi_day_high is not None and oi_day_low is not None) else None
         
         enriched_inst = {
             **inst,
-            "ltp": ltp,
-            "last_price": ltp,
-            "change": round(change, 2),
-            "change_pct": round(change_pct, 2),
-            "oi": quote.get("oi", 0),
-            "change_oi": quote.get("oi_day_high", 0) - quote.get("oi_day_low", 0) if quote.get("oi_day_high") else 0,
-            "volume": quote.get("volume", 0),
-            "average_price": quote.get("average_price", 0),
-            "bid": bid,
-            "ask": ask,
-            "bid_qty": bid_qty,
-            "ask_qty": ask_qty,
-            "spread": round(spread, 2),
+            "ltp": _or_null(ltp),
+            "last_price": _or_null(ltp),
+            "change": change,  # Can be 0 or negative
+            "change_pct": change_pct,
+            "oi": oi,  # Can be 0 for new contracts
+            "change_oi": change_oi,  # Can be 0
+            "volume": quote.get("volume"),  # Can be 0
+            "average_price": _or_null(quote.get("average_price")),
+            "bid": _or_null(bid),
+            "ask": _or_null(ask),
+            "bid_qty": _or_null(bid_qty),
+            "ask_qty": _or_null(ask_qty),
+            "spread": spread,  # Can be 0
             "ohlc": quote.get("ohlc", {}),
         }
         

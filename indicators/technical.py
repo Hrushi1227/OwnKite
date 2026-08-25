@@ -176,16 +176,26 @@ def calculate_adx(
     if len(tr_list) < period:
         return result
     
-    # Smooth TR, +DM, -DM using Wilder's smoothing
+    # Wilder's smoothing: first value is SMA, then exponential decay
+    # Returns AVERAGES not sums
     def wilder_smooth(values: list[float], period: int) -> list[float]:
-        smoothed = [sum(values[:period])]
+        if len(values) < period:
+            return []
+        # First smoothed value is SMA
+        first_avg = sum(values[:period]) / period
+        smoothed = [first_avg]
+        # Subsequent values use Wilder's smoothing: prev * (n-1)/n + current/n
         for i in range(period, len(values)):
-            smoothed.append(smoothed[-1] - (smoothed[-1] / period) + values[i])
+            new_val = smoothed[-1] * (period - 1) / period + values[i] / period
+            smoothed.append(new_val)
         return smoothed
     
     atr_list = wilder_smooth(tr_list, period)
     plus_dm_smooth = wilder_smooth(plus_dm_list, period)
     minus_dm_smooth = wilder_smooth(minus_dm_list, period)
+    
+    if not atr_list:
+        return result
     
     # Calculate +DI, -DI
     plus_di_list = []
@@ -200,13 +210,18 @@ def calculate_adx(
             dx_list.append(0)
             continue
         
+        # +DI = 100 * smoothed(+DM) / smoothed(ATR)
         plus_di = 100 * plus_dm_smooth[i] / atr
         minus_di = 100 * minus_dm_smooth[i] / atr
+        
+        # Clamp DI to 0-100 range
+        plus_di = max(0, min(100, plus_di))
+        minus_di = max(0, min(100, minus_di))
         
         plus_di_list.append(plus_di)
         minus_di_list.append(minus_di)
         
-        # DX
+        # DX = 100 * |+DI - -DI| / (+DI + -DI)
         di_sum = plus_di + minus_di
         if di_sum == 0:
             dx_list.append(0)
@@ -217,11 +232,14 @@ def calculate_adx(
     if len(dx_list) < period:
         return result
     
-    # ADX is smoothed DX
+    # ADX is Wilder-smoothed DX (also returns averages 0-100)
     adx_list = wilder_smooth(dx_list, period)
     
     if adx_list:
-        result["adx"] = round(adx_list[-1], 2)
+        adx_val = adx_list[-1]
+        # ADX should always be 0-100
+        adx_val = max(0, min(100, adx_val))
+        result["adx"] = round(adx_val, 2)
         result["plus_di"] = round(plus_di_list[-1], 2)
         result["minus_di"] = round(minus_di_list[-1], 2)
     

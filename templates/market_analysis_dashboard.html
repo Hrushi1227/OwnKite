@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -36,6 +36,32 @@
       padding: 16px;
     }
     
+    /* Section Headers */
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .section-header h2 {
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+    }
+    .section-header .badge {
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .badge-underlying { background: rgba(99, 179, 237, 0.2); color: var(--accent-blue); }
+    .badge-options { background: rgba(246, 173, 85, 0.2); color: var(--accent-orange); }
+    .badge-decision { background: rgba(72, 187, 120, 0.2); color: var(--accent-green); }
+    
     /* Status Bar */
     .status-bar {
       display: flex;
@@ -54,19 +80,20 @@
       gap: 8px;
       font-size: 13px;
     }
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--text-muted);
+    .status-badge {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-weight: 600;
     }
-    .status-dot.connected { background: var(--accent-green); box-shadow: 0 0 8px var(--accent-green); }
-    .status-dot.disconnected { background: var(--accent-red); }
-    .status-dot.open { background: var(--accent-green); box-shadow: 0 0 8px var(--accent-green); }
-    .status-dot.closed { background: var(--text-muted); }
-    .status-dot.pre-market { background: var(--accent-yellow); }
+    .status-badge.live { background: rgba(72, 187, 120, 0.2); color: var(--accent-green); }
+    .status-badge.available { background: rgba(72, 187, 120, 0.2); color: var(--accent-green); }
+    .status-badge.market-closed { background: rgba(113, 128, 150, 0.2); color: var(--text-muted); }
+    .status-badge.pre-market { background: rgba(246, 224, 94, 0.2); color: var(--accent-yellow); }
+    .status-badge.error { background: rgba(252, 129, 129, 0.2); color: var(--accent-red); }
+    .status-badge.auth-required { background: rgba(252, 129, 129, 0.2); color: var(--accent-red); }
+    .status-badge.unavailable { background: rgba(113, 128, 150, 0.2); color: var(--text-muted); }
     .status-label { color: var(--text-muted); }
-    .status-value { color: var(--text-primary); font-weight: 600; }
     .status-spacer { flex: 1; }
     .last-update { font-size: 11px; color: var(--text-muted); }
     
@@ -103,52 +130,15 @@
       font-size: 13px;
     }
     
-    /* Main Grid */
-    .main-grid {
+    /* Price + Decision Top Row */
+    .top-row {
       display: grid;
-      grid-template-columns: 320px 1fr 300px;
+      grid-template-columns: 280px 1fr;
       gap: 16px;
-    }
-    @media (max-width: 1200px) {
-      .main-grid { grid-template-columns: 1fr; }
-    }
-    
-    /* Decision Panel */
-    .decision-panel {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 16px;
-      padding: 24px;
-      text-align: center;
-    }
-    .decision-signal {
-      font-size: 72px;
-      line-height: 1;
       margin-bottom: 16px;
     }
-    .decision-label {
-      font-size: 28px;
-      font-weight: 700;
-      margin-bottom: 8px;
-    }
-    .decision-label.ce { color: var(--accent-green); }
-    .decision-label.pe { color: var(--accent-red); }
-    .decision-label.wait { color: var(--accent-yellow); }
-    .decision-confidence {
-      font-size: 14px;
-      color: var(--text-muted);
-      margin-bottom: 20px;
-    }
-    .decision-reason {
-      font-size: 13px;
-      color: var(--text-secondary);
-      line-height: 1.6;
-      text-align: left;
-      padding: 16px;
-      background: var(--bg-secondary);
-      border-radius: 8px;
-      max-height: 200px;
-      overflow-y: auto;
+    @media (max-width: 900px) {
+      .top-row { grid-template-columns: 1fr; }
     }
     
     /* Price Card */
@@ -157,7 +147,6 @@
       border: 1px solid var(--border-color);
       border-radius: 12px;
       padding: 20px;
-      margin-bottom: 16px;
     }
     .price-header {
       display: flex;
@@ -177,64 +166,127 @@
     .price-change.up { color: var(--accent-green); }
     .price-change.down { color: var(--accent-red); }
     .price-value {
-      font-size: 32px;
+      font-size: 36px;
       font-weight: 700;
       color: var(--text-primary);
       margin-bottom: 8px;
     }
-    .price-atm {
+    .price-meta {
+      display: flex;
+      gap: 20px;
       font-size: 12px;
       color: var(--text-muted);
     }
-    .price-atm span { color: var(--accent-orange); font-weight: 600; }
+    .price-meta span { color: var(--accent-orange); font-weight: 600; }
     
-    /* Support Resistance */
-    .sr-card {
+    /* Final Decision Card - LARGE */
+    .decision-card {
       background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 16px;
+      border: 2px solid var(--border-color);
+      border-radius: 16px;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 24px;
+      align-items: center;
     }
-    .sr-title {
+    .decision-card.buy-ce { border-color: var(--accent-green); }
+    .decision-card.buy-pe { border-color: var(--accent-red); }
+    .decision-card.wait { border-color: var(--accent-yellow); }
+    
+    .decision-signal {
+      font-size: 64px;
+      line-height: 1;
+    }
+    .decision-content {
+      min-width: 0;
+    }
+    .decision-action {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .decision-action.ce { color: var(--accent-green); }
+    .decision-action.pe { color: var(--accent-red); }
+    .decision-action.wait { color: var(--accent-yellow); }
+    .decision-direction {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+    .decision-reason {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .decision-option {
+      text-align: right;
+    }
+    .decision-option-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .decision-option-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--accent-orange);
+    }
+    .decision-option-expiry {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .decision-confidence {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .confidence-bar {
+      flex: 1;
+      height: 6px;
+      background: var(--bg-secondary);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .confidence-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.3s;
+    }
+    .confidence-fill.high { background: var(--accent-green); }
+    .confidence-fill.medium { background: var(--accent-orange); }
+    .confidence-fill.low { background: var(--accent-red); }
+    .confidence-value {
       font-size: 12px;
       font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-    .sr-row {
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 8px;
-      font-size: 13px;
-    }
-    .sr-label { color: var(--text-secondary); }
-    .sr-value { font-weight: 600; }
-    .sr-value.resistance { color: var(--accent-red); }
-    .sr-value.support { color: var(--accent-green); }
-    
-    /* Center Panel */
-    .center-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
+      color: var(--text-secondary);
+      min-width: 40px;
+      text-align: right;
     }
     
-    /* Options Grid */
-    .options-grid {
+    /* Main Grid - 3 columns */
+    .main-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr 1fr 320px;
       gap: 16px;
     }
-    .options-card {
+    @media (max-width: 1200px) {
+      .main-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 800px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+    
+    /* Card base */
+    .card {
       background: var(--bg-card);
       border: 1px solid var(--border-color);
       border-radius: 12px;
       overflow: hidden;
     }
-    .options-header {
+    .card-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -242,66 +294,70 @@
       background: var(--bg-secondary);
       border-bottom: 1px solid var(--border-color);
     }
-    .options-title {
-      font-size: 14px;
-      font-weight: 700;
-    }
-    .options-title.ce { color: var(--accent-green); }
-    .options-title.pe { color: var(--accent-red); }
-    .options-best {
-      font-size: 11px;
-      padding: 3px 8px;
-      border-radius: 4px;
+    .card-title {
+      font-size: 13px;
       font-weight: 600;
+      color: var(--text-primary);
     }
-    .options-best.high { background: rgba(72, 187, 120, 0.2); color: var(--accent-green); }
-    .options-best.medium { background: rgba(246, 173, 85, 0.2); color: var(--accent-orange); }
-    .options-best.low { background: rgba(252, 129, 129, 0.2); color: var(--accent-red); }
-    .options-table {
-      width: 100%;
-      border-collapse: collapse;
+    .card-body {
+      padding: 16px;
     }
-    .options-table th {
-      padding: 10px 12px;
-      text-align: left;
+    
+    /* Underlying Direction */
+    .direction-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .direction-box {
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+    }
+    .direction-tf {
       font-size: 11px;
-      font-weight: 600;
       color: var(--text-muted);
       text-transform: uppercase;
-      background: var(--bg-secondary);
+      margin-bottom: 8px;
     }
-    .options-table td {
-      padding: 10px 12px;
-      font-size: 13px;
+    .direction-value {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .direction-value.bullish { color: var(--accent-green); }
+    .direction-value.bearish { color: var(--accent-red); }
+    .direction-value.neutral { color: var(--accent-yellow); }
+    .direction-value.wait { color: var(--text-muted); }
+    .direction-reason {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    
+    /* Indicators Panel */
+    .indicator-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
       border-bottom: 1px solid var(--border-color);
     }
-    .options-table tr:last-child td { border-bottom: none; }
-    .options-table .strike { font-weight: 600; color: var(--text-primary); }
-    .options-table .atm { 
-      background: rgba(246, 173, 85, 0.1);
-    }
-    .options-table .atm .strike { color: var(--accent-orange); }
-    .options-table .ltp { color: var(--text-primary); }
-    .options-table .oi { color: var(--text-secondary); }
-    .options-table .volume { color: var(--text-muted); }
-    .options-table .liq-badge {
+    .indicator-row:last-child { border-bottom: none; }
+    .indicator-name { font-size: 13px; color: var(--text-secondary); }
+    .indicator-value { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+    .indicator-signal {
       font-size: 10px;
-      padding: 2px 6px;
+      padding: 2px 8px;
       border-radius: 4px;
       font-weight: 600;
     }
-    .options-table .liq-high { background: rgba(72, 187, 120, 0.2); color: var(--accent-green); }
-    .options-table .liq-medium { background: rgba(246, 173, 85, 0.2); color: var(--accent-orange); }
-    .options-table .liq-low { background: rgba(252, 129, 129, 0.2); color: var(--accent-red); }
+    .indicator-signal.bullish { background: rgba(72, 187, 120, 0.2); color: var(--accent-green); }
+    .indicator-signal.bearish { background: rgba(252, 129, 129, 0.2); color: var(--accent-red); }
+    .indicator-signal.neutral { background: rgba(246, 173, 85, 0.2); color: var(--accent-yellow); }
     
-    /* Indicators Panel */
-    .indicators-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      overflow: hidden;
-    }
-    .indicators-header {
+    /* Indicator Tabs */
+    .indicator-tabs {
       display: flex;
       gap: 0;
       background: var(--bg-secondary);
@@ -325,53 +381,157 @@
       background: var(--bg-card);
       border-bottom: 2px solid var(--accent-orange);
     }
-    .indicators-body {
-      padding: 16px;
-    }
-    .indicator-row {
+    
+    /* Options Cards */
+    .options-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 8px 0;
-      border-bottom: 1px solid var(--border-color);
     }
-    .indicator-row:last-child { border-bottom: none; }
-    .indicator-name { font-size: 13px; color: var(--text-secondary); }
-    .indicator-value { font-size: 13px; font-weight: 600; }
-    .indicator-signal {
-      font-size: 11px;
-      padding: 2px 8px;
+    .options-title.ce { color: var(--accent-green); }
+    .options-title.pe { color: var(--accent-red); }
+    .options-confirm {
+      font-size: 10px;
+      padding: 3px 8px;
       border-radius: 4px;
       font-weight: 600;
     }
-    .indicator-signal.bullish { background: rgba(72, 187, 120, 0.2); color: var(--accent-green); }
-    .indicator-signal.bearish { background: rgba(252, 129, 129, 0.2); color: var(--accent-red); }
-    .indicator-signal.neutral { background: rgba(246, 173, 85, 0.2); color: var(--accent-yellow); }
+    .options-confirm.confirms { background: rgba(72, 187, 120, 0.2); color: var(--accent-green); }
+    .options-confirm.contradicts { background: rgba(252, 129, 129, 0.2); color: var(--accent-red); }
+    .options-confirm.neutral { background: rgba(113, 128, 150, 0.2); color: var(--text-muted); }
     
-    /* Right Panel - Confirmations */
-    .right-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .confirm-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      padding: 16px;
-    }
-    .confirm-title {
+    .options-table {
+      width: 100%;
+      border-collapse: collapse;
       font-size: 12px;
+    }
+    .options-table th {
+      padding: 8px;
+      text-align: left;
+      font-size: 10px;
       font-weight: 600;
       color: var(--text-muted);
+      text-transform: uppercase;
+      background: var(--bg-secondary);
+    }
+    .options-table td {
+      padding: 8px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .options-table tr:last-child td { border-bottom: none; }
+    .options-table .strike { font-weight: 600; color: var(--text-primary); }
+    .options-table .atm { background: rgba(246, 173, 85, 0.1); }
+    .options-table .atm .strike { color: var(--accent-orange); }
+    .options-table .preferred { background: rgba(72, 187, 120, 0.1); }
+    .options-table .liq-badge {
+      font-size: 9px;
+      padding: 2px 5px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+    .liq-high { background: rgba(72, 187, 120, 0.2); color: var(--accent-green); }
+    .liq-medium { background: rgba(246, 173, 85, 0.2); color: var(--accent-orange); }
+    .liq-low { background: rgba(252, 129, 129, 0.2); color: var(--accent-red); }
+    .confirm-badge {
+      font-size: 9px;
+      padding: 2px 5px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+    .confirm-badge.confirms { background: rgba(72, 187, 120, 0.2); color: var(--accent-green); }
+    .confirm-badge.contradicts { background: rgba(252, 129, 129, 0.2); color: var(--accent-red); }
+    .confirm-badge.neutral { background: rgba(113, 128, 150, 0.2); color: var(--text-muted); }
+    
+    /* Preferred Option Highlight */
+    .preferred-option {
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .preferred-icon {
+      font-size: 20px;
+    }
+    .preferred-details {
+      flex: 1;
+    }
+    .preferred-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .preferred-strike {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent-orange);
+    }
+    .preferred-reason {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    
+    /* Option Chain */
+    .chain-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    .chain-table th {
+      padding: 8px 6px;
+      text-align: center;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--bg-secondary);
+      text-transform: uppercase;
+      font-size: 9px;
+    }
+    .chain-table td {
+      padding: 6px;
+      text-align: center;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .chain-table .ce-side { background: rgba(72, 187, 120, 0.03); }
+    .chain-table .pe-side { background: rgba(252, 129, 129, 0.03); }
+    .chain-table .strike-col {
+      background: var(--bg-secondary);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .chain-table .atm-row .strike-col {
+      background: var(--accent-orange);
+      color: var(--bg-primary);
+    }
+    .chain-table .oi-high { color: var(--accent-green); font-weight: 600; }
+    .chain-bias {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+    .chain-bias.bullish { background: rgba(72, 187, 120, 0.2); color: var(--accent-green); }
+    .chain-bias.bearish { background: rgba(252, 129, 129, 0.2); color: var(--accent-red); }
+    .chain-bias.neutral { background: rgba(113, 128, 150, 0.2); color: var(--text-muted); }
+    
+    /* Right Panel Cards */
+    .confirm-card {
       margin-bottom: 12px;
+    }
+    .confirm-card:last-child { margin-bottom: 0; }
+    .confirm-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 10px;
       text-transform: uppercase;
       letter-spacing: 0.5px;
       display: flex;
       align-items: center;
       gap: 6px;
     }
-    .confirm-title i { font-size: 11px; }
+    .confirm-title i { font-size: 10px; }
     .confirm-list {
       list-style: none;
     }
@@ -379,19 +539,76 @@
       display: flex;
       align-items: flex-start;
       gap: 8px;
-      padding: 8px 0;
+      padding: 6px 0;
       border-bottom: 1px solid var(--border-color);
-      font-size: 13px;
+      font-size: 12px;
       color: var(--text-secondary);
     }
     .confirm-item:last-child { border-bottom: none; }
     .confirm-item i {
       margin-top: 2px;
-      font-size: 12px;
+      font-size: 10px;
     }
     .confirm-item.bullish i { color: var(--accent-green); }
     .confirm-item.bearish i { color: var(--accent-red); }
     .confirm-item.warning i { color: var(--accent-yellow); }
+    
+    /* Liquidity Card */
+    .liquidity-score {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .liquidity-value {
+      font-size: 28px;
+      font-weight: 700;
+    }
+    .liquidity-value.high { color: var(--accent-green); }
+    .liquidity-value.medium { color: var(--accent-orange); }
+    .liquidity-value.low { color: var(--accent-red); }
+    .liquidity-label {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    
+    /* Support Resistance */
+    .sr-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .sr-label { color: var(--text-secondary); }
+    .sr-value { font-weight: 600; }
+    .sr-value.resistance { color: var(--accent-red); }
+    .sr-value.support { color: var(--accent-green); }
+    
+    /* Data Pipeline Status */
+    .pipeline-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      font-size: 11px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .pipeline-item:last-child { border-bottom: none; }
+    .pipeline-label { color: var(--text-muted); }
+    .pipeline-status {
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 10px;
+    }
+    .pipeline-status.live { background: rgba(72, 187, 120, 0.2); color: var(--accent-green); }
+    .pipeline-status.available { background: rgba(72, 187, 120, 0.2); color: var(--accent-green); }
+    .pipeline-status.calculated { background: rgba(72, 187, 120, 0.2); color: var(--accent-green); }
+    .pipeline-status.previous { background: rgba(246, 224, 94, 0.2); color: var(--accent-yellow); }
+    .pipeline-status.error { background: rgba(252, 129, 129, 0.2); color: var(--accent-red); }
+    .pipeline-status.unavailable { background: rgba(113, 128, 150, 0.2); color: var(--text-muted); }
+    .pipeline-status.market-closed { background: rgba(113, 128, 150, 0.2); color: var(--text-muted); }
+    .pipeline-status.auth-required { background: rgba(252, 129, 129, 0.2); color: var(--accent-red); }
     
     /* Error States */
     .error-card {
@@ -400,6 +617,7 @@
       border-radius: 12px;
       padding: 20px;
       text-align: center;
+      margin-bottom: 16px;
     }
     .error-icon {
       font-size: 32px;
@@ -417,12 +635,12 @@
       color: var(--text-secondary);
     }
     
-    /* Loading State */
+    /* Loading */
     .loading {
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 40px;
+      padding: 20px;
       color: var(--text-muted);
     }
     .loading i {
@@ -432,67 +650,6 @@
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
-    
-    /* Option Chain Section */
-    .chain-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      overflow: hidden;
-    }
-    .chain-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px 16px;
-      background: var(--bg-secondary);
-      border-bottom: 1px solid var(--border-color);
-    }
-    .chain-title {
-      font-size: 14px;
-      font-weight: 600;
-    }
-    .chain-bias {
-      font-size: 12px;
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-weight: 600;
-    }
-    .chain-bias.bullish { background: rgba(72, 187, 120, 0.2); color: var(--accent-green); }
-    .chain-bias.bearish { background: rgba(252, 129, 129, 0.2); color: var(--accent-red); }
-    .chain-bias.neutral { background: rgba(113, 128, 150, 0.2); color: var(--text-muted); }
-    .chain-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
-    }
-    .chain-table th {
-      padding: 10px 8px;
-      text-align: center;
-      font-weight: 600;
-      color: var(--text-muted);
-      background: var(--bg-secondary);
-      text-transform: uppercase;
-      font-size: 10px;
-    }
-    .chain-table td {
-      padding: 8px;
-      text-align: center;
-      border-bottom: 1px solid var(--border-color);
-    }
-    .chain-table .ce-side { background: rgba(72, 187, 120, 0.03); }
-    .chain-table .pe-side { background: rgba(252, 129, 129, 0.03); }
-    .chain-table .strike-col {
-      background: var(--bg-secondary);
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-    .chain-table .atm-row .strike-col {
-      background: var(--accent-orange);
-      color: var(--bg-primary);
-    }
-    .chain-table .oi-high { color: var(--accent-green); font-weight: 600; }
-    .chain-table .oi-low { color: var(--text-muted); }
     
     /* Utility */
     .hidden { display: none !important; }
@@ -522,32 +679,34 @@
   {% include '_header_partial.html' %}
   
   <div class="dashboard">
-    <!-- Status Bar -->
+    <!-- 1. Status Bar -->
     <div class="status-bar">
       <div class="status-item">
-        <span class="status-dot" id="kite-status-dot"></span>
         <span class="status-label">Kite:</span>
-        <span class="status-value" id="kite-status-text">Checking...</span>
+        <span class="status-badge" id="kite-status">CHECKING</span>
       </div>
       <div class="status-item">
-        <span class="status-dot" id="market-status-dot"></span>
         <span class="status-label">Market:</span>
-        <span class="status-value" id="market-status-text">--</span>
+        <span class="status-badge" id="market-status">CHECKING</span>
+      </div>
+      <div class="status-item">
+        <span class="status-label">Data:</span>
+        <span class="status-badge" id="data-status">CHECKING</span>
       </div>
       <div class="status-item">
         <span class="status-label">Mode:</span>
-        <span class="status-value" id="trading-mode-text">--</span>
+        <span class="status-badge" id="trading-mode">--</span>
       </div>
       <div class="status-spacer"></div>
       <div class="last-update">
-        Last update: <span id="last-update-time">--</span>
+        Updated: <span id="last-update-time">--</span>
       </div>
       <button class="refresh-btn" id="refresh-btn" onclick="loadData()">
         <i class="fas fa-sync-alt"></i> Refresh
       </button>
     </div>
     
-    <!-- Underlying Tabs -->
+    <!-- 2. Underlying Tabs -->
     <div class="underlying-tabs">
       <button class="tab-btn active" data-underlying="NIFTY">NIFTY 50</button>
       <button class="tab-btn" data-underlying="BANKNIFTY">BANK NIFTY</button>
@@ -564,109 +723,83 @@
       <div class="error-message" id="error-message">Something went wrong</div>
     </div>
     
-    <!-- Main Grid -->
-    <div class="main-grid" id="main-content">
-      <!-- Left Panel - Decision -->
-      <div class="left-panel">
-        <div class="decision-panel">
-          <div class="decision-signal" id="decision-emoji">🟡</div>
-          <div class="decision-label wait" id="decision-label">WAIT</div>
-          <div class="decision-confidence" id="decision-confidence">Analyzing market...</div>
-          <div class="decision-reason" id="decision-reason">
-            Waiting for market data to determine setup direction.
-          </div>
+    <!-- 3. Price + 4. Final Decision (Top Row) -->
+    <div class="top-row" id="top-content">
+      <!-- Spot Price + ATM -->
+      <div class="price-card">
+        <div class="price-header">
+          <span class="price-name" id="price-name">NIFTY 50</span>
+          <span class="price-change" id="price-change">--</span>
         </div>
-        
-        <div class="price-card">
-          <div class="price-header">
-            <span class="price-name" id="price-name">NIFTY 50</span>
-            <span class="price-change" id="price-change">--</span>
-          </div>
-          <div class="price-value" id="price-value">--</div>
-          <div class="price-atm">ATM Strike: <span id="atm-strike">--</span></div>
-        </div>
-        
-        <div class="sr-card">
-          <div class="sr-title">Support & Resistance</div>
-          <div class="sr-row">
-            <span class="sr-label">Resistance 2</span>
-            <span class="sr-value resistance" id="r2">--</span>
-          </div>
-          <div class="sr-row">
-            <span class="sr-label">Resistance 1</span>
-            <span class="sr-value resistance" id="r1">--</span>
-          </div>
-          <div class="sr-row">
-            <span class="sr-label">Pivot</span>
-            <span class="sr-value" id="pivot">--</span>
-          </div>
-          <div class="sr-row">
-            <span class="sr-label">Support 1</span>
-            <span class="sr-value support" id="s1">--</span>
-          </div>
-          <div class="sr-row">
-            <span class="sr-label">Support 2</span>
-            <span class="sr-value support" id="s2">--</span>
-          </div>
+        <div class="price-value" id="price-value">--</div>
+        <div class="price-meta">
+          <div>ATM: <span id="atm-strike">--</span></div>
+          <div>Expiry: <span id="expiry-display">--</span></div>
         </div>
       </div>
       
-      <!-- Center Panel - Options & Indicators -->
-      <div class="center-panel">
-        <!-- Nearest Options -->
-        <div class="options-grid">
-          <div class="options-card">
-            <div class="options-header">
-              <span class="options-title ce">CALL OPTIONS (CE)</span>
-              <span class="options-best" id="ce-liquidity">--</span>
+      <!-- Final Decision Card -->
+      <div class="decision-card wait" id="decision-card">
+        <div class="decision-signal" id="decision-emoji">ðŸŸ¡</div>
+        <div class="decision-content">
+          <div class="decision-action wait" id="decision-action">WAIT</div>
+          <div class="decision-direction" id="decision-direction">Underlying: Analyzing...</div>
+          <div class="decision-reason" id="decision-reason">Waiting for market data...</div>
+          <div class="decision-confidence">
+            <div class="confidence-bar">
+              <div class="confidence-fill medium" id="confidence-fill" style="width: 0%"></div>
             </div>
-            <table class="options-table">
-              <thead>
-                <tr>
-                  <th>Strike</th>
-                  <th>LTP</th>
-                  <th>OI</th>
-                  <th>Vol</th>
-                  <th>Liq</th>
-                </tr>
-              </thead>
-              <tbody id="ce-options-body">
-                <tr><td colspan="5" class="loading"><i class="fas fa-spinner"></i> Loading...</td></tr>
-              </tbody>
-            </table>
+            <div class="confidence-value" id="confidence-value">0%</div>
           </div>
-          
-          <div class="options-card">
-            <div class="options-header">
-              <span class="options-title pe">PUT OPTIONS (PE)</span>
-              <span class="options-best" id="pe-liquidity">--</span>
+        </div>
+        <div class="decision-option" id="selected-option-box">
+          <div class="decision-option-label">Selected Option</div>
+          <div class="decision-option-value" id="selected-option">--</div>
+          <div class="decision-option-expiry" id="selected-expiry">--</div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Main Grid -->
+    <div class="main-grid" id="main-content">
+      <!-- LEFT COLUMN: Underlying Analysis -->
+      <div class="left-column">
+        <div class="section-header">
+          <h2>Underlying Analysis</h2>
+          <span class="badge badge-underlying">STEP 1</span>
+        </div>
+        
+        <!-- Direction Summary -->
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="card-header">
+            <span class="card-title">Market Direction</span>
+            <span class="status-badge" id="direction-overall">--</span>
+          </div>
+          <div class="card-body">
+            <div class="direction-grid">
+              <div class="direction-box">
+                <div class="direction-tf">5-Minute</div>
+                <div class="direction-value" id="direction-5m">--</div>
+                <div class="direction-reason" id="direction-5m-reason"></div>
+              </div>
+              <div class="direction-box">
+                <div class="direction-tf">15-Minute</div>
+                <div class="direction-value" id="direction-15m">--</div>
+                <div class="direction-reason" id="direction-15m-reason"></div>
+              </div>
             </div>
-            <table class="options-table">
-              <thead>
-                <tr>
-                  <th>Strike</th>
-                  <th>LTP</th>
-                  <th>OI</th>
-                  <th>Vol</th>
-                  <th>Liq</th>
-                </tr>
-              </thead>
-              <tbody id="pe-options-body">
-                <tr><td colspan="5" class="loading"><i class="fas fa-spinner"></i> Loading...</td></tr>
-              </tbody>
-            </table>
           </div>
         </div>
         
-        <!-- Indicators -->
-        <div class="indicators-card">
-          <div class="indicators-header">
+        <!-- Technical Indicators -->
+        <div class="card">
+          <div class="indicator-tabs">
             <button class="indicator-tab active" data-tf="5m">5 MIN</button>
             <button class="indicator-tab" data-tf="15m">15 MIN</button>
           </div>
-          <div class="indicators-body" id="indicators-5m">
+          <div class="card-body" id="indicators-5m">
             <div class="indicator-row">
-              <span class="indicator-name">Trend (MA20 vs MA50)</span>
+              <span class="indicator-name">Trend (MA20/MA50)</span>
               <span class="indicator-value" id="ind-trend-5m">--</span>
               <span class="indicator-signal" id="ind-trend-signal-5m">--</span>
             </div>
@@ -691,9 +824,9 @@
               <span class="indicator-signal" id="ind-vwap-signal-5m">--</span>
             </div>
           </div>
-          <div class="indicators-body hidden" id="indicators-15m">
+          <div class="card-body hidden" id="indicators-15m">
             <div class="indicator-row">
-              <span class="indicator-name">Trend (MA20 vs MA50)</span>
+              <span class="indicator-name">Trend (MA20/MA50)</span>
               <span class="indicator-value" id="ind-trend-15m">--</span>
               <span class="indicator-signal" id="ind-trend-signal-15m">--</span>
             </div>
@@ -720,11 +853,101 @@
           </div>
         </div>
         
-        <!-- Option Chain Analysis -->
-        <div class="chain-card">
-          <div class="chain-header">
-            <span class="chain-title">Option Chain Analysis</span>
-            <span class="chain-bias neutral" id="chain-bias">Neutral</span>
+        <!-- Support/Resistance -->
+        <div class="card" style="margin-top: 16px;">
+          <div class="card-header">
+            <span class="card-title">Pivot Levels</span>
+          </div>
+          <div class="card-body">
+            <div class="sr-row"><span class="sr-label">R2</span><span class="sr-value resistance" id="r2">--</span></div>
+            <div class="sr-row"><span class="sr-label">R1</span><span class="sr-value resistance" id="r1">--</span></div>
+            <div class="sr-row"><span class="sr-label">Pivot</span><span class="sr-value" id="pivot">--</span></div>
+            <div class="sr-row"><span class="sr-label">S1</span><span class="sr-value support" id="s1">--</span></div>
+            <div class="sr-row"><span class="sr-label">S2</span><span class="sr-value support" id="s2">--</span></div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- CENTER COLUMN: Option Analysis -->
+      <div class="center-column">
+        <div class="section-header">
+          <h2>Option Analysis</h2>
+          <span class="badge badge-options">STEP 2-3</span>
+        </div>
+        
+        <!-- Nearest CE Options -->
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="card-header">
+            <div class="options-header">
+              <span class="card-title options-title ce">CALL OPTIONS (CE)</span>
+              <span class="options-confirm" id="ce-confirmation">--</span>
+            </div>
+          </div>
+          <table class="options-table">
+            <thead>
+              <tr>
+                <th>Strike</th>
+                <th>LTP</th>
+                <th>OI</th>
+                <th>Vol</th>
+                <th>Liq</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="ce-options-body">
+              <tr><td colspan="6" class="loading"><i class="fas fa-spinner"></i> Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        
+        <!-- Nearest PE Options -->
+        <div class="card" style="margin-bottom: 16px;">
+          <div class="card-header">
+            <div class="options-header">
+              <span class="card-title options-title pe">PUT OPTIONS (PE)</span>
+              <span class="options-confirm" id="pe-confirmation">--</span>
+            </div>
+          </div>
+          <table class="options-table">
+            <thead>
+              <tr>
+                <th>Strike</th>
+                <th>LTP</th>
+                <th>OI</th>
+                <th>Vol</th>
+                <th>Liq</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="pe-options-body">
+              <tr><td colspan="6" class="loading"><i class="fas fa-spinner"></i> Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        
+        <!-- Preferred Option -->
+        <div class="card" style="margin-bottom: 16px;" id="preferred-option-card">
+          <div class="card-header">
+            <span class="card-title">Preferred Option</span>
+            <span class="badge badge-decision">STEP 4</span>
+          </div>
+          <div class="card-body">
+            <div class="preferred-option" id="preferred-option-content">
+              <div class="preferred-icon">â³</div>
+              <div class="preferred-details">
+                <div class="preferred-label">Awaiting Analysis</div>
+                <div class="preferred-strike" id="preferred-strike">--</div>
+                <div class="preferred-reason" id="preferred-reason">Complete underlying analysis first</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Option Chain -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Option Chain</span>
+            <span class="chain-bias neutral" id="chain-bias">--</span>
           </div>
           <table class="chain-table">
             <thead>
@@ -746,61 +969,101 @@
               </tr>
             </thead>
             <tbody id="chain-body">
-              <tr><td colspan="9" class="loading"><i class="fas fa-spinner"></i> Loading option chain...</td></tr>
+              <tr><td colspan="9" class="loading"><i class="fas fa-spinner"></i> Loading...</td></tr>
             </tbody>
           </table>
         </div>
       </div>
       
-      <!-- Right Panel - Confirmations -->
-      <div class="right-panel">
-        <div class="confirm-card">
-          <div class="confirm-title">
-            <i class="fas fa-check-circle" style="color: var(--accent-green);"></i>
-            Bullish Confirmations
-          </div>
-          <ul class="confirm-list" id="bullish-confirms">
-            <li class="confirm-item"><i class="fas fa-minus"></i> No confirmations yet</li>
-          </ul>
+      <!-- RIGHT COLUMN: Confirmations + Status -->
+      <div class="right-column">
+        <div class="section-header">
+          <h2>Decision Factors</h2>
+          <span class="badge badge-decision">STEP 5</span>
         </div>
         
-        <div class="confirm-card">
-          <div class="confirm-title">
-            <i class="fas fa-times-circle" style="color: var(--accent-red);"></i>
-            Bearish Confirmations
-          </div>
-          <ul class="confirm-list" id="bearish-confirms">
-            <li class="confirm-item"><i class="fas fa-minus"></i> No confirmations yet</li>
-          </ul>
-        </div>
-        
-        <div class="confirm-card">
-          <div class="confirm-title">
-            <i class="fas fa-exclamation-triangle" style="color: var(--accent-yellow);"></i>
-            Conflicts / Warnings
-          </div>
-          <ul class="confirm-list" id="conflicts-list">
-            <li class="confirm-item"><i class="fas fa-minus"></i> No conflicts</li>
-          </ul>
-        </div>
-        
-        <div class="confirm-card">
-          <div class="confirm-title">
-            <i class="fas fa-tint" style="color: var(--accent-blue);"></i>
-            Liquidity Analysis
-          </div>
-          <div id="liquidity-analysis" style="font-size: 13px; color: var(--text-secondary);">
-            Analyzing liquidity...
+        <!-- Bullish Confirmations -->
+        <div class="card confirm-card">
+          <div class="card-body">
+            <div class="confirm-title">
+              <i class="fas fa-arrow-up" style="color: var(--accent-green);"></i>
+              Bullish Factors
+            </div>
+            <ul class="confirm-list" id="bullish-confirms">
+              <li class="confirm-item"><i class="fas fa-minus"></i> Awaiting data</li>
+            </ul>
           </div>
         </div>
         
-        <div class="confirm-card">
-          <div class="confirm-title">
-            <i class="fas fa-server" style="color: var(--accent-orange);"></i>
-            Data Pipeline Status
+        <!-- Bearish Confirmations -->
+        <div class="card confirm-card">
+          <div class="card-body">
+            <div class="confirm-title">
+              <i class="fas fa-arrow-down" style="color: var(--accent-red);"></i>
+              Bearish Factors
+            </div>
+            <ul class="confirm-list" id="bearish-confirms">
+              <li class="confirm-item"><i class="fas fa-minus"></i> Awaiting data</li>
+            </ul>
           </div>
-          <div id="data-status-content" style="font-size: 11px; color: var(--text-secondary);">
-            Loading status...
+        </div>
+        
+        <!-- Conflicts/Warnings -->
+        <div class="card confirm-card">
+          <div class="card-body">
+            <div class="confirm-title">
+              <i class="fas fa-exclamation-triangle" style="color: var(--accent-yellow);"></i>
+              Conflicts / Warnings
+            </div>
+            <ul class="confirm-list" id="conflicts-list">
+              <li class="confirm-item"><i class="fas fa-minus"></i> None</li>
+            </ul>
+          </div>
+        </div>
+        
+        <!-- Liquidity Analysis -->
+        <div class="card confirm-card">
+          <div class="card-body">
+            <div class="confirm-title">
+              <i class="fas fa-tint" style="color: var(--accent-blue);"></i>
+              Liquidity Analysis
+            </div>
+            <div id="liquidity-content">
+              <div class="liquidity-score">
+                <div class="liquidity-value medium" id="liquidity-value">--</div>
+                <div class="liquidity-label" id="liquidity-label">Checking...</div>
+              </div>
+              <div id="liquidity-details" style="font-size: 11px; color: var(--text-secondary);"></div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Data Pipeline Status -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Data Pipeline</span>
+          </div>
+          <div class="card-body" id="pipeline-status">
+            <div class="pipeline-item">
+              <span class="pipeline-label">Spot Price</span>
+              <span class="pipeline-status unavailable" id="pipe-spot">CHECKING</span>
+            </div>
+            <div class="pipeline-item">
+              <span class="pipeline-label">Option Chain</span>
+              <span class="pipeline-status unavailable" id="pipe-chain">CHECKING</span>
+            </div>
+            <div class="pipeline-item">
+              <span class="pipeline-label">Historical Data</span>
+              <span class="pipeline-status unavailable" id="pipe-history">CHECKING</span>
+            </div>
+            <div class="pipeline-item">
+              <span class="pipeline-label">Indicators</span>
+              <span class="pipeline-status unavailable" id="pipe-indicators">CHECKING</span>
+            </div>
+            <div class="pipeline-item">
+              <span class="pipeline-label">Pivots</span>
+              <span class="pipeline-status unavailable" id="pipe-pivots">CHECKING</span>
+            </div>
           </div>
         </div>
       </div>
@@ -828,23 +1091,52 @@
       });
     }
     
-    // Update status indicators
+    // Get proper status text
+    function getStatusText(status) {
+      const statusMap = {
+        'live': 'LIVE',
+        'available': 'AVAILABLE', 
+        'calculated': 'CALCULATED',
+        'previous_close': 'PREVIOUS CLOSE',
+        'market_closed': 'MARKET CLOSED',
+        'pre_market': 'PRE-MARKET',
+        'auth_required': 'AUTH REQUIRED',
+        'unavailable': 'UNAVAILABLE',
+        'error': 'ERROR'
+      };
+      return statusMap[status?.toLowerCase()] || status?.toUpperCase() || 'UNKNOWN';
+    }
+    
+    // Get status class
+    function getStatusClass(status) {
+      const s = status?.toLowerCase() || '';
+      if (s === 'live' || s === 'available' || s === 'calculated' || s === 'authenticated') return 'live';
+      if (s === 'previous_close' || s === 'previous') return 'previous';
+      if (s === 'market_closed') return 'market-closed';
+      if (s === 'pre_market') return 'pre-market';
+      if (s === 'auth_required') return 'auth-required';
+      if (s === 'error') return 'error';
+      return 'unavailable';
+    }
+    
+    // Update top status bar
     async function updateStatus() {
       // Kite status
       try {
         const res = await fetch('/api/session_status');
         const data = await res.json();
-        const dot = document.getElementById('kite-status-dot');
-        const text = document.getElementById('kite-status-text');
+        const el = document.getElementById('kite-status');
         if (data.authenticated) {
-          dot.className = 'status-dot connected';
-          text.textContent = 'Connected';
+          el.textContent = 'CONNECTED';
+          el.className = 'status-badge live';
         } else {
-          dot.className = 'status-dot disconnected';
-          text.textContent = 'Disconnected';
+          el.textContent = 'AUTH REQUIRED';
+          el.className = 'status-badge auth-required';
         }
       } catch (e) {
-        document.getElementById('kite-status-text').textContent = 'Error';
+        const el = document.getElementById('kite-status');
+        el.textContent = 'ERROR';
+        el.className = 'status-badge error';
       }
       
       // Market status
@@ -854,34 +1146,33 @@
       const hours = ist.getHours();
       const mins = ist.getMinutes();
       const timeVal = hours * 60 + mins;
-      const dot = document.getElementById('market-status-dot');
-      const text = document.getElementById('market-status-text');
+      const el = document.getElementById('market-status');
       
       if (day === 0 || day === 6) {
-        dot.className = 'status-dot closed';
-        text.textContent = 'Weekend';
+        el.textContent = 'MARKET CLOSED';
+        el.className = 'status-badge market-closed';
       } else if (timeVal < 9 * 60 + 15) {
-        dot.className = 'status-dot pre-market';
-        text.textContent = 'Pre-Market';
+        el.textContent = 'PRE-MARKET';
+        el.className = 'status-badge pre-market';
       } else if (timeVal >= 15 * 60 + 30) {
-        dot.className = 'status-dot closed';
-        text.textContent = 'Closed';
+        el.textContent = 'MARKET CLOSED';
+        el.className = 'status-badge market-closed';
       } else {
-        dot.className = 'status-dot open';
-        text.textContent = 'Open';
+        el.textContent = 'LIVE';
+        el.className = 'status-badge live';
       }
       
       // Trading mode
       try {
         const res = await fetch('/api/trading_mode');
         const data = await res.json();
-        const modeText = document.getElementById('trading-mode-text');
+        const modeEl = document.getElementById('trading-mode');
         if (data.live_trading) {
-          modeText.textContent = '🔴 LIVE';
-          modeText.style.color = 'var(--accent-red)';
+          modeEl.textContent = 'LIVE';
+          modeEl.className = 'status-badge error';
         } else {
-          modeText.textContent = '🟡 DRY-RUN';
-          modeText.style.color = 'var(--accent-yellow)';
+          modeEl.textContent = 'DRY-RUN';
+          modeEl.className = 'status-badge pre-market';
         }
       } catch (e) {}
     }
@@ -889,7 +1180,6 @@
     // Show error
     function showError(title, message) {
       document.getElementById('error-card').classList.remove('hidden');
-      document.getElementById('main-content').classList.add('hidden');
       document.getElementById('error-title').textContent = title;
       document.getElementById('error-message').textContent = message;
     }
@@ -897,28 +1187,49 @@
     // Hide error
     function hideError() {
       document.getElementById('error-card').classList.add('hidden');
-      document.getElementById('main-content').classList.remove('hidden');
     }
     
-    // Show data status panel
-    function showDataStatus(dataStatus) {
+    // Update data pipeline status
+    function updatePipelineStatus(dataStatus) {
       if (!dataStatus) return;
       
-      let statusHtml = '<div style="font-size:11px;line-height:1.6;">';
-      for (const [key, val] of Object.entries(dataStatus)) {
-        const status = val.status || 'UNKNOWN';
-        const statusColor = status === 'LIVE' || status === 'AVAILABLE' || status === 'AUTHENTICATED' || status === 'CALCULATED' 
-          ? 'var(--accent-green)' 
-          : status === 'PREVIOUS_CLOSE' ? 'var(--accent-yellow)'
-          : 'var(--accent-red)';
-        statusHtml += `<div><span style="color:var(--text-muted)">${key}:</span> <span style="color:${statusColor}">${status}</span>`;
-        if (val.reason) statusHtml += ` <span style="color:var(--text-muted);font-size:10px;">(${val.reason})</span>`;
-        statusHtml += '</div>';
-      }
-      statusHtml += '</div>';
+      // Update individual pipeline items
+      const mapping = {
+        'spot_price': 'pipe-spot',
+        'option_chain': 'pipe-chain',
+        'historical_data': 'pipe-history',
+        'candles': 'pipe-history',
+        'indicators': 'pipe-indicators',
+        'pivots': 'pipe-pivots'
+      };
       
-      const statusEl = document.getElementById('data-status-content');
-      if (statusEl) statusEl.innerHTML = statusHtml;
+      for (const [key, elId] of Object.entries(mapping)) {
+        const el = document.getElementById(elId);
+        if (!el) continue;
+        
+        const status = dataStatus[key];
+        if (status) {
+          const statusText = getStatusText(status.status);
+          el.textContent = statusText;
+          el.className = 'pipeline-status ' + getStatusClass(status.status);
+        }
+      }
+      
+      // Update overall data status
+      const dataEl = document.getElementById('data-status');
+      const hasLive = Object.values(dataStatus).some(s => s.status === 'LIVE' || s.status === 'AVAILABLE');
+      const hasError = Object.values(dataStatus).some(s => s.status === 'ERROR');
+      
+      if (hasLive && !hasError) {
+        dataEl.textContent = 'AVAILABLE';
+        dataEl.className = 'status-badge available';
+      } else if (hasError) {
+        dataEl.textContent = 'PARTIAL';
+        dataEl.className = 'status-badge pre-market';
+      } else {
+        dataEl.textContent = 'UNAVAILABLE';
+        dataEl.className = 'status-badge unavailable';
+      }
     }
     
     // Load market data
@@ -930,45 +1241,30 @@
         const params = new URLSearchParams({ underlying: currentUnderlying });
         if (currentExpiry) params.append('expiry', currentExpiry);
         
-        console.log('[DASHBOARD] Fetching /api/market-analysis?', params.toString());
         const res = await fetch(`/api/market-analysis?${params}`);
         
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          console.error('[DASHBOARD] API error:', err);
           showError(
-            '❌ ' + (err.error_code || 'Error'),
+            err.error_code || 'Error',
             err.error_detail || err.error || `Failed to load market data for ${currentUnderlying}.`
           );
-          if (err.data_status) showDataStatus(err.data_status);
+          if (err.data_status) updatePipelineStatus(err.data_status);
           btn.classList.remove('loading');
           return;
         }
         
         const data = await res.json();
-        console.log('[DASHBOARD] API response:', data);
-        console.log('[DASHBOARD] NEAREST CE:', data.nearest_options?.CE);
-        console.log('[DASHBOARD] NEAREST PE:', data.nearest_options?.PE);
-        console.log('[DASHBOARD] OPTION CHAIN:', data.option_chain);
-        console.log('[DASHBOARD] INDICATORS:', data.indicators);
-        console.log('[DASHBOARD] PIVOTS:', data.pivots);
         liveData = data;
         
-        // Check for errors in response (even with 200 status)
         if (data.error) {
-          console.warn('[DASHBOARD] Error in response:', data.error, data.error_detail);
-          showError(
-            '⚠️ ' + (data.error_code || 'Data Issue'),
-            data.error_detail || data.error
-          );
-          if (data.data_status) showDataStatus(data.data_status);
-          // Still try to render available data
+          showError(data.error_code || 'Data Issue', data.error_detail || data.error);
         } else {
           hideError();
         }
         
-        // Show data status
-        if (data.data_status) showDataStatus(data.data_status);
+        // Update pipeline status
+        if (data.data_status) updatePipelineStatus(data.data_status);
         
         // Update last refresh time
         document.getElementById('last-update-time').textContent = 
@@ -980,51 +1276,22 @@
             `<option value="${exp}" ${exp === data.expiry ? 'selected' : ''}>${exp}</option>`
           ).join('');
           currentExpiry = data.expiry || data.expiries[0];
-        } else {
-          expirySelect.innerHTML = '<option value="">No expiries - sync instruments</option>';
         }
         
-        // Update market status in decision panel if pre-market/closed
-        if (data.market_status !== 'open') {
-          // Show market status in decision but CONTINUE to render all available data
-          updateDecision({
-            signal: data.decision?.signal || 'WAIT',
-            summary: data.decision?.summary || data.market_message || 'Market is closed',
-            confidence: data.decision?.confidence || 'N/A',
-            reason: data.decision?.reason || `Market status: ${data.market_status}. ${data.market_message || ''}`,
-            confirmations: data.decision?.confirmations || [],
-            conflicts: data.decision?.conflicts || [data.market_status || 'Market closed']
-          });
-        } else {
-          // Update decision for open market
-          updateDecision(data.decision || {});
-        }
-        
-        // ALWAYS update price (use spot_price or previous_close)
+        // Update all sections
         updatePrice(data);
-        
-        // ALWAYS update nearest options - don't skip on pre-market
-        console.log('[DASHBOARD] Calling updateNearestOptions with:', data.nearest_options);
-        updateNearestOptions(data.nearest_options || {});
-        
-        // Update indicators
+        updateDecision(data);
+        updateDirection(data);
         updateIndicators(data.indicators || {});
-        
-        // Update support/resistance
         updateSupportResistance(data);
-        
-        // Update option chain
+        updateNearestOptions(data.nearest_options || {}, data);
+        updatePreferredOption(data);
         updateOptionChain(data.option_chain || []);
-        
-        // Update confirmations
         updateConfirmations(data.decision || {});
-        
-        // Update liquidity
         updateLiquidity(data.liquidity || {}, data.nearest_options || {});
         
       } catch (e) {
-        console.error('Load error:', e);
-        showError('❌ Connection Error', `Failed to connect to server: ${e.message}`);
+        showError('Connection Error', `Failed to connect to server: ${e.message}`);
       }
       
       btn.classList.remove('loading');
@@ -1036,6 +1303,7 @@
       const changeEl = document.getElementById('price-change');
       const nameEl = document.getElementById('price-name');
       const atmEl = document.getElementById('atm-strike');
+      const expiryEl = document.getElementById('expiry-display');
       
       nameEl.textContent = data.market_name || currentUnderlying;
       
@@ -1049,99 +1317,214 @@
           changeEl.className = `price-change ${change >= 0 ? 'up' : 'down'}`;
         }
       } else {
-        priceEl.textContent = '--';
-        changeEl.textContent = '--';
+        priceEl.textContent = 'DATA UNAVAILABLE';
+        priceEl.style.fontSize = '20px';
+        changeEl.textContent = '';
       }
       
-      // ATM Strike
-      const atm = data.nearest_options?.atm_strike;
-      atmEl.textContent = atm ? formatNum(atm, 0) : '--';
+      atmEl.textContent = data.nearest_options?.atm_strike ? formatNum(data.nearest_options.atm_strike, 0) : '--';
+      expiryEl.textContent = data.expiry || '--';
     }
     
-    // Update decision panel
-    function updateDecision(decision) {
+    // Update final decision card
+    function updateDecision(data) {
+      const card = document.getElementById('decision-card');
       const emojiEl = document.getElementById('decision-emoji');
-      const labelEl = document.getElementById('decision-label');
-      const confEl = document.getElementById('decision-confidence');
+      const actionEl = document.getElementById('decision-action');
+      const directionEl = document.getElementById('decision-direction');
       const reasonEl = document.getElementById('decision-reason');
+      const confidenceFill = document.getElementById('confidence-fill');
+      const confidenceValue = document.getElementById('confidence-value');
+      const selectedEl = document.getElementById('selected-option');
+      const selectedExpiry = document.getElementById('selected-expiry');
       
-      const signal = (decision.signal || 'WAIT').toUpperCase();
+      const decision = data.decision || {};
+      const action = (decision.action || decision.signal || 'WAIT').toUpperCase();
+      const confidence = decision.confidence_score || decision.confidence || 0;
       
-      if (signal === 'CE' || signal.includes('CE')) {
-        emojiEl.textContent = '🟢';
-        labelEl.textContent = 'CE SETUP';
-        labelEl.className = 'decision-label ce';
-      } else if (signal === 'PE' || signal.includes('PE')) {
-        emojiEl.textContent = '🔴';
-        labelEl.textContent = 'PE SETUP';
-        labelEl.className = 'decision-label pe';
+      // Reset card class
+      card.className = 'decision-card';
+      actionEl.className = 'decision-action';
+      
+      if (action.includes('CE') || action === 'BUY CE') {
+        card.classList.add('buy-ce');
+        emojiEl.textContent = 'ðŸŸ¢';
+        actionEl.textContent = 'BUY CE';
+        actionEl.classList.add('ce');
+      } else if (action.includes('PE') || action === 'BUY PE') {
+        card.classList.add('buy-pe');
+        emojiEl.textContent = 'ðŸ”´';
+        actionEl.textContent = 'BUY PE';
+        actionEl.classList.add('pe');
       } else {
-        emojiEl.textContent = '🟡';
-        labelEl.textContent = 'WAIT';
-        labelEl.className = 'decision-label wait';
+        card.classList.add('wait');
+        emojiEl.textContent = 'ðŸŸ¡';
+        actionEl.textContent = 'WAIT';
+        actionEl.classList.add('wait');
       }
       
-      confEl.textContent = decision.confidence ? `Confidence: ${decision.confidence}` : '';
-      reasonEl.textContent = decision.reason || decision.summary || 'Analyzing market conditions...';
+      // Direction summary
+      const underlyingDir = data.underlying_direction || decision.underlying_direction || 'ANALYZING';
+      const dir5m = data.direction_5m || 'analyzing';
+      const dir15m = data.direction_15m || 'analyzing';
+      directionEl.textContent = `Underlying: ${underlyingDir} (5M: ${dir5m}, 15M: ${dir15m})`;
+      
+      // Reason - explain why WAIT if applicable
+      let reason = decision.reason || decision.summary || 'Analyzing market conditions...';
+      if (action === 'WAIT' && decision.conflicts && decision.conflicts.length > 0) {
+        reason = 'WAIT because: ' + decision.conflicts.slice(0, 3).join('; ');
+      }
+      reasonEl.textContent = reason;
+      
+      // Confidence
+      const confNum = typeof confidence === 'number' ? confidence : parseInt(confidence) || 0;
+      confidenceFill.style.width = confNum + '%';
+      confidenceFill.className = 'confidence-fill ' + (confNum >= 70 ? 'high' : confNum >= 40 ? 'medium' : 'low');
+      confidenceValue.textContent = confNum + '%';
+      
+      // Selected option
+      const selected = decision.selected_option;
+      if (selected && selected.strike) {
+        selectedEl.textContent = `${formatNum(selected.strike, 0)} ${selected.type || 'CE'}`;
+        selectedExpiry.textContent = selected.expiry || data.expiry || '';
+      } else {
+        selectedEl.textContent = action === 'WAIT' ? 'NONE' : '--';
+        selectedExpiry.textContent = '';
+      }
     }
     
-    // Update nearest options
-    function updateNearestOptions(options) {
+    // Update direction summary
+    function updateDirection(data) {
+      const overallEl = document.getElementById('direction-overall');
+      const dir5mEl = document.getElementById('direction-5m');
+      const dir15mEl = document.getElementById('direction-15m');
+      const reason5mEl = document.getElementById('direction-5m-reason');
+      const reason15mEl = document.getElementById('direction-15m-reason');
+      
+      const underlyingDir = data.underlying_direction || 'NEUTRAL';
+      const dir5m = data.direction_5m || 'neutral';
+      const dir15m = data.direction_15m || 'neutral';
+      
+      // Overall direction
+      overallEl.textContent = underlyingDir;
+      overallEl.className = 'status-badge ' + getDirectionClass(underlyingDir);
+      
+      // 5M direction
+      dir5mEl.textContent = dir5m.toUpperCase();
+      dir5mEl.className = 'direction-value ' + dir5m.toLowerCase();
+      
+      // 15M direction  
+      dir15mEl.textContent = dir15m.toUpperCase();
+      dir15mEl.className = 'direction-value ' + dir15m.toLowerCase();
+      
+      // Reasons from indicators
+      const ind5m = data.indicators?.['5m'] || {};
+      const ind15m = data.indicators?.['15m'] || {};
+      
+      reason5mEl.textContent = ind5m.supertrend_signal ? `ST: ${ind5m.supertrend_signal}` : '';
+      reason15mEl.textContent = ind15m.supertrend_signal ? `ST: ${ind15m.supertrend_signal}` : '';
+    }
+    
+    function getDirectionClass(dir) {
+      const d = dir?.toLowerCase() || '';
+      if (d === 'bullish') return 'live';
+      if (d === 'bearish') return 'error';
+      if (d === 'neutral') return 'pre-market';
+      return 'unavailable';
+    }
+    
+    // Update nearest options with confirmation status
+    function updateNearestOptions(options, data) {
       const ceBody = document.getElementById('ce-options-body');
       const peBody = document.getElementById('pe-options-body');
-      const ceLiq = document.getElementById('ce-liquidity');
-      const peLiq = document.getElementById('pe-liquidity');
+      const ceConfirm = document.getElementById('ce-confirmation');
+      const peConfirm = document.getElementById('pe-confirmation');
       
       const atm = options.atm_strike || 0;
+      const selectedOption = data.decision?.selected_option;
       
       // CE Options
       const ceList = options.CE || [];
       if (ceList.length === 0) {
-        ceBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);">No CE options available</td></tr>';
-        ceLiq.textContent = '--';
-        ceLiq.className = 'options-best';
+        ceBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);">No CE data available</td></tr>';
+        ceConfirm.textContent = 'UNAVAILABLE';
+        ceConfirm.className = 'options-confirm neutral';
       } else {
-        let maxLiq = 0;
+        // Check if any CE confirms
+        const ceConfirms = ceList.some(o => o.confirmation_status === 'CONFIRMS');
+        ceConfirm.textContent = ceConfirms ? 'CONFIRMS' : 'NEUTRAL';
+        ceConfirm.className = 'options-confirm ' + (ceConfirms ? 'confirms' : 'neutral');
+        
         ceBody.innerHTML = ceList.map(opt => {
           const liq = opt.liquidity_score || 0;
-          if (liq > maxLiq) maxLiq = liq;
           const isAtm = opt.strike === atm;
+          const isSelected = selectedOption && selectedOption.strike === opt.strike && selectedOption.type === 'CE';
+          const confirmStatus = opt.confirmation_status || 'NEUTRAL';
           const liqClass = liq >= 7 ? 'liq-high' : liq >= 4 ? 'liq-medium' : 'liq-low';
-          return `<tr class="${isAtm ? 'atm' : ''}">
+          const confirmClass = confirmStatus === 'CONFIRMS' ? 'confirms' : confirmStatus === 'CONTRADICTS' ? 'contradicts' : 'neutral';
+          return `<tr class="${isAtm ? 'atm' : ''} ${isSelected ? 'preferred' : ''}">
             <td class="strike">${formatNum(opt.strike, 0)}</td>
-            <td class="ltp">${formatNum(opt.ltp, 2)}</td>
-            <td class="oi">${formatNum(opt.oi)}</td>
-            <td class="volume">${formatNum(opt.volume)}</td>
+            <td>${opt.ltp !== null ? formatNum(opt.ltp, 2) : '--'}</td>
+            <td>${opt.oi !== null ? formatNum(opt.oi) : '--'}</td>
+            <td>${opt.volume !== null ? formatNum(opt.volume) : '--'}</td>
             <td><span class="liq-badge ${liqClass}">${liq.toFixed(1)}</span></td>
+            <td><span class="confirm-badge ${confirmClass}">${confirmStatus}</span></td>
           </tr>`;
         }).join('');
-        ceLiq.textContent = maxLiq >= 7 ? 'High Liq' : maxLiq >= 4 ? 'Med Liq' : 'Low Liq';
-        ceLiq.className = `options-best ${maxLiq >= 7 ? 'high' : maxLiq >= 4 ? 'medium' : 'low'}`;
       }
       
       // PE Options
       const peList = options.PE || [];
       if (peList.length === 0) {
-        peBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);">No PE options available</td></tr>';
-        peLiq.textContent = '--';
-        peLiq.className = 'options-best';
+        peBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);">No PE data available</td></tr>';
+        peConfirm.textContent = 'UNAVAILABLE';
+        peConfirm.className = 'options-confirm neutral';
       } else {
-        let maxLiq = 0;
+        const peConfirms = peList.some(o => o.confirmation_status === 'CONFIRMS');
+        peConfirm.textContent = peConfirms ? 'CONFIRMS' : 'NEUTRAL';
+        peConfirm.className = 'options-confirm ' + (peConfirms ? 'confirms' : 'neutral');
+        
         peBody.innerHTML = peList.map(opt => {
           const liq = opt.liquidity_score || 0;
-          if (liq > maxLiq) maxLiq = liq;
           const isAtm = opt.strike === atm;
+          const isSelected = selectedOption && selectedOption.strike === opt.strike && selectedOption.type === 'PE';
+          const confirmStatus = opt.confirmation_status || 'NEUTRAL';
           const liqClass = liq >= 7 ? 'liq-high' : liq >= 4 ? 'liq-medium' : 'liq-low';
-          return `<tr class="${isAtm ? 'atm' : ''}">
+          const confirmClass = confirmStatus === 'CONFIRMS' ? 'confirms' : confirmStatus === 'CONTRADICTS' ? 'contradicts' : 'neutral';
+          return `<tr class="${isAtm ? 'atm' : ''} ${isSelected ? 'preferred' : ''}">
             <td class="strike">${formatNum(opt.strike, 0)}</td>
-            <td class="ltp">${formatNum(opt.ltp, 2)}</td>
-            <td class="oi">${formatNum(opt.oi)}</td>
-            <td class="volume">${formatNum(opt.volume)}</td>
+            <td>${opt.ltp !== null ? formatNum(opt.ltp, 2) : '--'}</td>
+            <td>${opt.oi !== null ? formatNum(opt.oi) : '--'}</td>
+            <td>${opt.volume !== null ? formatNum(opt.volume) : '--'}</td>
             <td><span class="liq-badge ${liqClass}">${liq.toFixed(1)}</span></td>
+            <td><span class="confirm-badge ${confirmClass}">${confirmStatus}</span></td>
           </tr>`;
         }).join('');
-        peLiq.textContent = maxLiq >= 7 ? 'High Liq' : maxLiq >= 4 ? 'Med Liq' : 'Low Liq';
-        peLiq.className = `options-best ${maxLiq >= 7 ? 'high' : maxLiq >= 4 ? 'medium' : 'low'}`;
+      }
+    }
+    
+    // Update preferred option section
+    function updatePreferredOption(data) {
+      const iconEl = document.querySelector('#preferred-option-content .preferred-icon');
+      const strikeEl = document.getElementById('preferred-strike');
+      const reasonEl = document.getElementById('preferred-reason');
+      
+      const decision = data.decision || {};
+      const selected = decision.selected_option;
+      const action = (decision.action || decision.signal || 'WAIT').toUpperCase();
+      
+      if (action === 'WAIT') {
+        iconEl.textContent = 'â³';
+        strikeEl.textContent = 'NO TRADE';
+        reasonEl.textContent = decision.reason || 'Waiting for clear setup';
+      } else if (selected && selected.strike) {
+        iconEl.textContent = action.includes('CE') ? 'ðŸ“ˆ' : 'ðŸ“‰';
+        strikeEl.textContent = `${formatNum(selected.strike, 0)} ${selected.type || ''}`;
+        reasonEl.textContent = selected.reason || `Best ${selected.type} based on liquidity and confirmation`;
+      } else {
+        iconEl.textContent = 'â“';
+        strikeEl.textContent = '--';
+        reasonEl.textContent = 'Awaiting option selection';
       }
     }
     
@@ -1150,36 +1533,31 @@
       const tf5m = indicators['5m'] || {};
       const tf15m = indicators['15m'] || {};
       
-      // Check for errors
       if (tf5m.error) {
-        console.warn('[DASHBOARD] 5m indicators error:', tf5m.error);
         document.getElementById('indicators-5m').innerHTML = `
           <div style="padding:20px;text-align:center;color:var(--text-muted);">
             <i class="fas fa-exclamation-triangle" style="color:var(--accent-yellow);margin-right:8px;"></i>
-            5M data unavailable: ${tf5m.error}
+            5M data: ${tf5m.error}
           </div>`;
       } else {
-        // 5 minute
         updateIndicatorRow('5m', 'trend', tf5m.ma20, tf5m.ma50, tf5m.trend_signal);
-        updateIndicatorRow('5m', 'rsi', tf5m.rsi, null, tf5m.rsi_signal);
-        updateIndicatorRow('5m', 'adx', tf5m.adx, null, tf5m.adx_signal);
-        updateIndicatorRow('5m', 'supertrend', tf5m.supertrend, null, tf5m.supertrend_signal);
+        updateIndicatorRow('5m', 'rsi', tf5m.rsi14 || tf5m.rsi, null, tf5m.rsi_signal);
+        updateIndicatorRow('5m', 'adx', tf5m.adx14 || tf5m.adx, null, tf5m.adx_signal);
+        updateIndicatorRow('5m', 'supertrend', tf5m.supertrend, null, tf5m.supertrend_signal || tf5m.supertrend_trend);
         updateIndicatorRow('5m', 'vwap', tf5m.vwap, null, tf5m.vwap_signal);
       }
       
       if (tf15m.error) {
-        console.warn('[DASHBOARD] 15m indicators error:', tf15m.error);
         document.getElementById('indicators-15m').innerHTML = `
           <div style="padding:20px;text-align:center;color:var(--text-muted);">
             <i class="fas fa-exclamation-triangle" style="color:var(--accent-yellow);margin-right:8px;"></i>
-            15M data unavailable: ${tf15m.error}
+            15M data: ${tf15m.error}
           </div>`;
       } else {
-        // 15 minute
         updateIndicatorRow('15m', 'trend', tf15m.ma20, tf15m.ma50, tf15m.trend_signal);
-        updateIndicatorRow('15m', 'rsi', tf15m.rsi, null, tf15m.rsi_signal);
-        updateIndicatorRow('15m', 'adx', tf15m.adx, null, tf15m.adx_signal);
-        updateIndicatorRow('15m', 'supertrend', tf15m.supertrend, null, tf15m.supertrend_signal);
+        updateIndicatorRow('15m', 'rsi', tf15m.rsi14 || tf15m.rsi, null, tf15m.rsi_signal);
+        updateIndicatorRow('15m', 'adx', tf15m.adx14 || tf15m.adx, null, tf15m.adx_signal);
+        updateIndicatorRow('15m', 'supertrend', tf15m.supertrend, null, tf15m.supertrend_signal || tf15m.supertrend_trend);
         updateIndicatorRow('15m', 'vwap', tf15m.vwap, null, tf15m.vwap_signal);
       }
     }
@@ -1232,13 +1610,12 @@
       const biasEl = document.getElementById('chain-bias');
       
       if (!chain || chain.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:20px;">No option chain data available</td></tr>';
-        biasEl.textContent = 'N/A';
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:20px;">Option chain unavailable</td></tr>';
+        biasEl.textContent = 'UNAVAILABLE';
         biasEl.className = 'chain-bias neutral';
         return;
       }
       
-      // Calculate max OI for highlighting
       let maxCeOi = 0, maxPeOi = 0, totalCeOi = 0, totalPeOi = 0;
       chain.forEach(row => {
         if (row.ce_oi > maxCeOi) maxCeOi = row.ce_oi;
@@ -1247,20 +1624,18 @@
         totalPeOi += row.pe_oi || 0;
       });
       
-      // Determine bias
       const pcr = totalPeOi / (totalCeOi || 1);
       if (pcr > 1.2) {
-        biasEl.textContent = 'Bullish (PCR: ' + pcr.toFixed(2) + ')';
+        biasEl.textContent = 'BULLISH (PCR: ' + pcr.toFixed(2) + ')';
         biasEl.className = 'chain-bias bullish';
       } else if (pcr < 0.8) {
-        biasEl.textContent = 'Bearish (PCR: ' + pcr.toFixed(2) + ')';
+        biasEl.textContent = 'BEARISH (PCR: ' + pcr.toFixed(2) + ')';
         biasEl.className = 'chain-bias bearish';
       } else {
-        biasEl.textContent = 'Neutral (PCR: ' + pcr.toFixed(2) + ')';
+        biasEl.textContent = 'NEUTRAL (PCR: ' + pcr.toFixed(2) + ')';
         biasEl.className = 'chain-bias neutral';
       }
       
-      // Render rows
       tbody.innerHTML = chain.slice(0, 11).map(row => {
         const isAtm = row.is_atm;
         const ceOiClass = row.ce_oi === maxCeOi ? 'oi-high' : '';
@@ -1269,9 +1644,9 @@
           <td class="ce-side ${ceOiClass}">${formatNum(row.ce_oi)}</td>
           <td class="ce-side">${formatNum(row.ce_change_oi)}</td>
           <td class="ce-side">${formatNum(row.ce_volume)}</td>
-          <td class="ce-side">${formatNum(row.ce_ltp, 2)}</td>
+          <td class="ce-side">${row.ce_ltp !== null ? formatNum(row.ce_ltp, 2) : '--'}</td>
           <td class="strike-col">${formatNum(row.strike, 0)}</td>
-          <td class="pe-side">${formatNum(row.pe_ltp, 2)}</td>
+          <td class="pe-side">${row.pe_ltp !== null ? formatNum(row.pe_ltp, 2) : '--'}</td>
           <td class="pe-side">${formatNum(row.pe_volume)}</td>
           <td class="pe-side">${formatNum(row.pe_change_oi)}</td>
           <td class="pe-side ${peOiClass}">${formatNum(row.pe_oi)}</td>
@@ -1292,83 +1667,75 @@
         c.toLowerCase().includes('bull') || 
         c.toLowerCase().includes('above') ||
         c.toLowerCase().includes('buy') ||
-        c.toLowerCase().includes('support')
+        c.toLowerCase().includes('support') ||
+        c.toLowerCase().includes('+di')
       );
       
       const bearish = confirmations.filter(c => 
         c.toLowerCase().includes('bear') || 
         c.toLowerCase().includes('below') ||
         c.toLowerCase().includes('sell') ||
-        c.toLowerCase().includes('resist')
+        c.toLowerCase().includes('resist') ||
+        c.toLowerCase().includes('-di')
       );
       
       bullishEl.innerHTML = bullish.length > 0 
         ? bullish.map(c => `<li class="confirm-item bullish"><i class="fas fa-check"></i> ${c}</li>`).join('')
-        : '<li class="confirm-item"><i class="fas fa-minus"></i> No bullish confirmations</li>';
+        : '<li class="confirm-item"><i class="fas fa-minus"></i> No bullish factors</li>';
         
       bearishEl.innerHTML = bearish.length > 0 
         ? bearish.map(c => `<li class="confirm-item bearish"><i class="fas fa-check"></i> ${c}</li>`).join('')
-        : '<li class="confirm-item"><i class="fas fa-minus"></i> No bearish confirmations</li>';
+        : '<li class="confirm-item"><i class="fas fa-minus"></i> No bearish factors</li>';
         
       conflictsEl.innerHTML = conflicts.length > 0 
         ? conflicts.map(c => `<li class="confirm-item warning"><i class="fas fa-exclamation"></i> ${c}</li>`).join('')
-        : '<li class="confirm-item"><i class="fas fa-minus"></i> No conflicts</li>';
+        : '<li class="confirm-item"><i class="fas fa-check" style="color:var(--accent-green);"></i> No conflicts</li>';
     }
     
     // Update liquidity analysis
     function updateLiquidity(liquidity, options) {
-      const el = document.getElementById('liquidity-analysis');
+      const valueEl = document.getElementById('liquidity-value');
+      const labelEl = document.getElementById('liquidity-label');
+      const detailsEl = document.getElementById('liquidity-details');
       
-      if (!liquidity || !liquidity.score) {
-        el.innerHTML = '<div style="color:var(--text-muted);">No liquidity data available</div>';
+      if (!liquidity || liquidity.score === undefined) {
+        valueEl.textContent = '--';
+        valueEl.className = 'liquidity-value medium';
+        labelEl.textContent = 'Checking liquidity...';
+        detailsEl.innerHTML = '';
         return;
       }
       
       const score = liquidity.score;
-      const label = liquidity.label || '';
-      const details = liquidity.details || '';
-      const warning = liquidity.warning || '';
+      valueEl.textContent = score.toFixed(1) + '/10';
+      valueEl.className = 'liquidity-value ' + (score >= 7 ? 'high' : score >= 4 ? 'medium' : 'low');
+      labelEl.textContent = liquidity.label || (score >= 7 ? 'Good Liquidity' : score >= 4 ? 'Moderate' : 'Low Liquidity');
       
-      let html = `
-        <div style="margin-bottom:12px;">
-          <div style="font-size:24px;font-weight:700;color:${score >= 7 ? 'var(--accent-green)' : score >= 4 ? 'var(--accent-orange)' : 'var(--accent-red)'};">
-            ${score.toFixed(1)}/10
-          </div>
-          <div style="font-size:12px;color:var(--text-muted);">${label}</div>
-        </div>
-        <div style="font-size:12px;line-height:1.5;">${details}</div>
-      `;
-      
-      if (warning) {
-        html += `<div style="margin-top:12px;padding:8px;background:rgba(252,129,129,0.1);border-radius:6px;font-size:11px;color:var(--accent-red);">${warning}</div>`;
+      let html = '';
+      if (liquidity.details) {
+        html += `<div style="margin-bottom:8px;">${liquidity.details}</div>`;
+      }
+      if (liquidity.warning) {
+        html += `<div style="color:var(--accent-red);"><i class="fas fa-exclamation-triangle"></i> ${liquidity.warning}</div>`;
       }
       
-      // Compare CE vs PE liquidity
+      // CE vs PE comparison
       const ceOpts = options.CE || [];
       const peOpts = options.PE || [];
       const avgCeLiq = ceOpts.length > 0 ? ceOpts.reduce((a, o) => a + (o.liquidity_score || 0), 0) / ceOpts.length : 0;
       const avgPeLiq = peOpts.length > 0 ? peOpts.reduce((a, o) => a + (o.liquidity_score || 0), 0) / peOpts.length : 0;
       
       if (avgCeLiq > 0 || avgPeLiq > 0) {
-        html += `
-          <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-color);">
-            <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;">CE vs PE Liquidity</div>
-            <div style="display:flex;gap:12px;">
-              <div style="flex:1;">
-                <div style="font-size:12px;color:var(--accent-green);">CE: ${avgCeLiq.toFixed(1)}</div>
-              </div>
-              <div style="flex:1;">
-                <div style="font-size:12px;color:var(--accent-red);">PE: ${avgPeLiq.toFixed(1)}</div>
-              </div>
-            </div>
-            <div style="font-size:11px;margin-top:6px;color:var(--text-secondary);">
-              ${avgCeLiq > avgPeLiq ? '📈 CE options have better liquidity' : avgPeLiq > avgCeLiq ? '📉 PE options have better liquidity' : '➡️ Similar liquidity on both sides'}
-            </div>
+        html += `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border-color);">
+          <div>CE Avg: <span style="color:var(--accent-green);">${avgCeLiq.toFixed(1)}</span> | 
+          PE Avg: <span style="color:var(--accent-red);">${avgPeLiq.toFixed(1)}</span></div>
+          <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">
+            ${avgCeLiq > avgPeLiq ? 'CE options have better liquidity' : avgPeLiq > avgCeLiq ? 'PE options have better liquidity' : 'Similar liquidity'}
           </div>
-        `;
+        </div>`;
       }
       
-      el.innerHTML = html;
+      detailsEl.innerHTML = html;
     }
     
     // Event listeners

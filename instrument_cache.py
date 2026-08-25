@@ -1558,6 +1558,143 @@ def get_option_instrument(
 
 
 # ---------------------------------------------------------------------------
+# Public: verify_instrument_availability
+# ---------------------------------------------------------------------------
+
+
+def verify_instrument_availability() -> Dict[str, Any]:
+    """Verify that instruments are available for NIFTY, BANKNIFTY, SENSEX.
+    
+    Returns:
+        Dict with verification results for each underlying.
+    """
+    result = {
+        "status": "UNKNOWN",
+        "total_instruments": 0,
+        "nfo_count": 0,
+        "bfo_count": 0,
+        "underlyings": {},
+        "expiries": {},
+        "last_sync": None,
+        "errors": [],
+    }
+    
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        
+        # Total count
+        cursor.execute("SELECT COUNT(*) FROM instruments")
+        result["total_instruments"] = cursor.fetchone()[0]
+        
+        if result["total_instruments"] == 0:
+            result["status"] = "EMPTY"
+            result["errors"].append("Instruments table is empty - sync required")
+            conn.close()
+            return result
+        
+        # NFO/BFO counts
+        cursor.execute("SELECT COUNT(*) FROM instruments WHERE segment LIKE 'NFO%'")
+        result["nfo_count"] = cursor.fetchone()[0]
+        
+        cursor.execute("SELECT COUNT(*) FROM instruments WHERE segment LIKE 'BFO%'")
+        result["bfo_count"] = cursor.fetchone()[0]
+        
+        # Check each underlying
+        underlyings_to_check = [
+            ("NIFTY", "NIFTY 50", "NFO-OPT"),
+            ("BANKNIFTY", "NIFTY BANK", "NFO-OPT"),
+            ("SENSEX", "SENSEX", "BFO-OPT"),
+        ]
+        
+        today = str(datetime.date.today())
+        
+        for short_name, full_name, segment in underlyings_to_check:
+            # Count options
+            cursor.execute(
+                """
+                SELECT COUNT(*) FROM instruments
+                WHERE name = ? AND segment = ? AND expiry >= ?
+                """,
+                (full_name, segment, today),
+            )
+            opt_count = cursor.fetchone()[0]
+            
+            # Get expiries
+            cursor.execute(
+                """
+                SELECT DISTINCT expiry FROM instruments
+                WHERE name = ? AND segment = ? AND expiry >= ?
+                ORDER BY expiry ASC LIMIT 5
+                """,
+                (full_name, segment, today),
+            )
+            expiries = [row[0] for row in cursor.fetchall()]
+            
+            # Get strike range for first expiry
+            strikes = []
+            if expiries:
+                cursor.execute(
+                    """
+                    SELECT MIN(strike), MAX(strike), COUNT(DISTINCT strike) FROM instruments
+                    WHERE name = ? AND segment = ? AND expiry = ?
+                    """,
+                    (full_name, segment, expiries[0]),
+                )
+                row = cursor.fetchone()
+                if row and row[0]:
+                    strikes = {"min": row[0], "max": row[1], "count": row[2]}
+            
+            result["underlyings"][short_name] = {
+                "full_name": full_name,
+                "segment": segment,
+                "option_count": opt_count,
+                "available": opt_count > 0,
+            }
+            result["expiries"][short_name] = expiries
+            
+            if strikes:
+                result["underlyings"][short_name]["strikes"] = strikes
+            
+            if opt_count == 0:
+                result["errors"].append(f"No {short_name} options found in {segment}")
+        
+        conn.close()
+        
+        # Last sync time
+        if os.path.exists(SYNC_MARKER_PATH):
+            with open(SYNC_MARKER_PATH, "r") as fh:
+                result["last_sync"] = fh.read().strip()
+        
+        # Determine overall status
+        all_available = all(u["available"] for u in result["underlyings"].values())
+        if all_available:
+            result["status"] = "OK"
+        elif any(u["available"] for u in result["underlyings"].values()):
+            result["status"] = "PARTIAL"
+        else:
+            result["status"] = "NO_OPTIONS"
+        
+        logger.info(
+            "[INSTRUMENTS] Verification: status=%s, total=%d, NFO=%d, BFO=%d, NIFTY=%d, BANKNIFTY=%d, SENSEX=%d",
+            result["status"],
+            result["total_instruments"],
+            result["nfo_count"],
+            result["bfo_count"],
+            result["underlyings"].get("NIFTY", {}).get("option_count", 0),
+            result["underlyings"].get("BANKNIFTY", {}).get("option_count", 0),
+            result["underlyings"].get("SENSEX", {}).get("option_count", 0),
+        )
+        
+    except Exception as exc:
+        result["status"] = "ERROR"
+        result["errors"].append(str(exc))
+        logger.error("[INSTRUMENTS] Verification failed: %s", exc)
+    
+    return result
+
+
+# ---------------------------------------------------------------------------
 # Module self-test
 # ---------------------------------------------------------------------------
 

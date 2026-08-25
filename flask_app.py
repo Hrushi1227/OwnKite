@@ -798,7 +798,7 @@ def market_analysis_api():
         from options.chain_builder import build_option_chain, get_atm_strike, get_nearest_options, calculate_strike_gap
         from liquidity.calculator import calculate_liquidity_score
         from indicators.technical import calculate_indicators, calculate_pivot_points
-        from analysis.decision_engine import get_market_decision
+        from analysis.decision_engine import get_market_decision, analyze_option_confirmation
 
         underlying = request.args.get("underlying", "NIFTY").upper()
         if underlying not in {"NIFTY", "BANKNIFTY", "SENSEX"}:
@@ -890,7 +890,34 @@ def market_analysis_api():
             except Exception as exc:
                 logging.warning("[KITE] GIFT NIFTY fetch failed: %s", exc)
 
-        # Step 5: Get expiry dates from instrument cache
+        # Step 5: Verify instrument availability and get expiries
+        logging.info("[INSTRUMENTS] Verifying instrument availability...")
+        try:
+            instrument_verification = instrument_cache.verify_instrument_availability()
+            logging.info("[INSTRUMENTS] Verification: status=%s, total=%d", 
+                        instrument_verification.get("status"),
+                        instrument_verification.get("total_instruments", 0))
+            
+            if instrument_verification.get("status") == "EMPTY":
+                data_status["instrument_sync"] = {
+                    "status": "SYNC_REQUIRED",
+                    "reason": "Instruments table is empty. Please sync instruments.",
+                    "total_count": 0,
+                }
+            else:
+                underlying_info = instrument_verification.get("underlyings", {}).get(underlying, {})
+                data_status["instrument_sync"] = {
+                    "status": instrument_verification.get("status"),
+                    "total_count": instrument_verification.get("total_instruments", 0),
+                    "nfo_count": instrument_verification.get("nfo_count", 0),
+                    "bfo_count": instrument_verification.get("bfo_count", 0),
+                    f"{underlying.lower()}_options": underlying_info.get("option_count", 0),
+                    "last_sync": instrument_verification.get("last_sync"),
+                }
+        except Exception as exc:
+            logging.error("[INSTRUMENTS] Verification failed: %s", exc)
+            data_status["instrument_sync"] = {"status": "ERROR", "reason": str(exc)}
+
         logging.info("[INSTRUMENTS] Fetching expiries for %s...", underlying)
         try:
             expiries = instrument_cache.get_upcoming_expiries(underlying, 8)
@@ -1126,8 +1153,9 @@ def market_analysis_api():
             except Exception as exc:
                 logging.error("[INDICATORS] Pivot calculation failed: %s", exc)
 
-        # Step 12 & 13: Run decision engine
-        logging.info("[DECISION] Running decision engine...")
+        # Step 12 & 13: Run decision engine (5-STEP FLOW)
+        logging.info("[DECISION] Running decision engine (5-step flow)...")
+        logging.info("[DECISION] STEP 1: Analyzing underlying direction...")
         try:
             decision_result = get_market_decision(
                 spot_price=spot_price,
@@ -1137,19 +1165,108 @@ def market_analysis_api():
                 indicators_5m=indicators_5m,
                 option_chain=enriched_chain,
                 atm_strike=atm_strike,
+                pivots=pivots,  # Pass pivots for support/resistance analysis
             )
+            
+            logging.info("[DECISION] Underlying direction: %s (5M: %s, 15M: %s)",
+                        decision_result.underlying_direction,
+                        decision_result.direction_5m,
+                        decision_result.direction_15m)
+            
+            # Calculate confidence score (0-100)
+            confidence_score = 0
+            if decision_result.confidence == "High":
+                confidence_score = 80
+            elif decision_result.confidence == "Medium":
+                confidence_score = 60
+            elif decision_result.confidence == "Low":
+                confidence_score = 40
+            
+            # Add points based on confirmations vs conflicts
+            confirmation_bonus = min(len(decision_result.confirmations) * 3, 15)
+            conflict_penalty = min(len(decision_result.conflicts) * 5, 20)
+            confidence_score = max(0, min(100, confidence_score + confirmation_bonus - conflict_penalty))
+            decision_result.confidence_score = confidence_score
+            
+            # Select best option based on decision signal
+            selected_option = {}
+            if decision_result.signal.value in ("CE", "PE"):
+                opt_type = decision_result.signal.value
+                opt_list = nearest_options.get(opt_type, [])
+                
+                if opt_list:
+                    # Score each option for selection
+                    def score_option(opt):
+                        score = 0
+                        # Prefer ATM strike
+                        if opt.get("strike") == atm_strike:
+                            score += 10
+                        # Prefer higher liquidity
+                        score += min(opt.get("liquidity_score", 0) * 2, 10)
+                        # Prefer reasonable OI (not too low)
+                        if opt.get("oi", 0) >= 100000:
+                            score += 5
+                        # Prefer tight spread
+                        spread = opt.get("spread", 999)
+                        if spread < 5:
+                            score += 5
+                        elif spread < 10:
+                            score += 3
+                        return score
+                    
+                    # Sort by score and pick best
+                    scored = [(score_option(o), o) for o in opt_list]
+                    scored.sort(reverse=True, key=lambda x: x[0])
+                    best_opt = scored[0][1]
+                    
+                    selected_option = {
+                        "strike": best_opt.get("strike"),
+                        "type": opt_type,
+                        "expiry": expiry,
+                        "tradingsymbol": best_opt.get("tradingsymbol"),
+                        "ltp": best_opt.get("ltp"),
+                        "oi": best_opt.get("oi"),
+                        "volume": best_opt.get("volume"),
+                        "liquidity_score": best_opt.get("liquidity_score"),
+                        "bid": best_opt.get("bid"),
+                        "ask": best_opt.get("ask"),
+                    }
+                    logging.info("[DECISION] Selected option: %s @ %s", 
+                                selected_option.get("tradingsymbol"), selected_option.get("ltp"))
+            
+            decision_result.selected_option = selected_option
+            
+            # STEP 4: Add confirmation status to each nearest option
+            # Use the underlying direction (not the signal) to determine confirmation
+            underlying_dir = decision_result.underlying_direction
+            logging.info("[DECISION] STEP 4: Analyzing each option for confirmation (underlying=%s)", underlying_dir)
+            
+            for opt_type in ["CE", "PE"]:
+                for opt in nearest_options.get(opt_type, []):
+                    # Use the analyze_option_confirmation function for proper analysis
+                    status, reason = analyze_option_confirmation(opt, underlying_dir, atm_strike)
+                    opt["confirmation_status"] = status
+                    opt["confirmation_reason"] = reason
+                    logging.info("[DECISION] %s %s: %s - %s", 
+                                opt_type, opt.get("strike"), status, reason)
+            
             # Convert MarketDecision dataclass to dict
             decision = decision_result.to_dict()
-            logging.info("[DECISION] Result: signal=%s, confidence=%s", decision.get("signal"), decision.get("confidence"))
+            logging.info("[DECISION] Result: action=%s, confidence=%d, selected=%s", 
+                        decision.get("action"), decision.get("confidence_score"),
+                        selected_option.get("tradingsymbol", "None"))
         except Exception as exc:
             logging.error("[DECISION] Engine failed: %s", exc)
             decision = {
                 "signal": "WAIT",
+                "action": "WAIT",
                 "confidence": "Low",
+                "confidence_score": 0,
                 "summary": "🟡 Analysis incomplete",
                 "reason": f"Decision engine error: {exc}",
                 "confirmations": [],
                 "conflicts": [str(exc)],
+                "selected_option": {},
             }
 
         # Mark ATM row in option chain

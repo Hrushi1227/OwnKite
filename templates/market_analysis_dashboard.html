@@ -793,6 +793,16 @@
             Analyzing liquidity...
           </div>
         </div>
+        
+        <div class="confirm-card">
+          <div class="confirm-title">
+            <i class="fas fa-server" style="color: var(--accent-orange);"></i>
+            Data Pipeline Status
+          </div>
+          <div id="data-status-content" style="font-size: 11px; color: var(--text-secondary);">
+            Loading status...
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -890,6 +900,27 @@
       document.getElementById('main-content').classList.remove('hidden');
     }
     
+    // Show data status panel
+    function showDataStatus(dataStatus) {
+      if (!dataStatus) return;
+      
+      let statusHtml = '<div style="font-size:11px;line-height:1.6;">';
+      for (const [key, val] of Object.entries(dataStatus)) {
+        const status = val.status || 'UNKNOWN';
+        const statusColor = status === 'LIVE' || status === 'AVAILABLE' || status === 'AUTHENTICATED' || status === 'CALCULATED' 
+          ? 'var(--accent-green)' 
+          : status === 'PREVIOUS_CLOSE' ? 'var(--accent-yellow)'
+          : 'var(--accent-red)';
+        statusHtml += `<div><span style="color:var(--text-muted)">${key}:</span> <span style="color:${statusColor}">${status}</span>`;
+        if (val.reason) statusHtml += ` <span style="color:var(--text-muted);font-size:10px;">(${val.reason})</span>`;
+        statusHtml += '</div>';
+      }
+      statusHtml += '</div>';
+      
+      const statusEl = document.getElementById('data-status-content');
+      if (statusEl) statusEl.innerHTML = statusHtml;
+    }
+    
     // Load market data
     async function loadData() {
       const btn = document.getElementById('refresh-btn');
@@ -899,21 +930,40 @@
         const params = new URLSearchParams({ underlying: currentUnderlying });
         if (currentExpiry) params.append('expiry', currentExpiry);
         
+        console.log('[DASHBOARD] Fetching /api/market-analysis?', params.toString());
         const res = await fetch(`/api/market-analysis?${params}`);
         
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
+          console.error('[DASHBOARD] API error:', err);
           showError(
-            '❌ Data Unavailable',
-            err.error || `Failed to load market data for ${currentUnderlying}. Please check Kite connection.`
+            '❌ ' + (err.error_code || 'Error'),
+            err.error_detail || err.error || `Failed to load market data for ${currentUnderlying}.`
           );
+          if (err.data_status) showDataStatus(err.data_status);
           btn.classList.remove('loading');
           return;
         }
         
         const data = await res.json();
+        console.log('[DASHBOARD] API response:', data);
         liveData = data;
-        hideError();
+        
+        // Check for errors in response (even with 200 status)
+        if (data.error) {
+          console.warn('[DASHBOARD] Error in response:', data.error, data.error_detail);
+          showError(
+            '⚠️ ' + (data.error_code || 'Data Issue'),
+            data.error_detail || data.error
+          );
+          if (data.data_status) showDataStatus(data.data_status);
+          // Still try to render available data
+        } else {
+          hideError();
+        }
+        
+        // Show data status
+        if (data.data_status) showDataStatus(data.data_status);
         
         // Update last refresh time
         document.getElementById('last-update-time').textContent = 
@@ -925,6 +975,8 @@
             `<option value="${exp}" ${exp === data.expiry ? 'selected' : ''}>${exp}</option>`
           ).join('');
           currentExpiry = data.expiry || data.expiries[0];
+        } else {
+          expirySelect.innerHTML = '<option value="">No expiries - sync instruments</option>';
         }
         
         // Check market status
@@ -933,12 +985,17 @@
             signal: 'WAIT',
             summary: data.market_message || 'Market is closed',
             confidence: 'N/A',
-            reason: data.decision?.reason || 'Market is outside regular trading hours (09:15–15:30 IST).',
+            reason: data.decision?.reason || `Market status: ${data.market_status}. ${data.market_message || ''}`,
             confirmations: [],
-            conflicts: ['Market closed']
+            conflicts: [data.market_status || 'Market closed']
           });
-          document.getElementById('price-value').textContent = '--';
-          document.getElementById('price-change').textContent = '--';
+          // Still try to show available data (previous close, etc.)
+          if (data.spot_price && data.spot_price > 0) {
+            updatePrice(data);
+          } else {
+            document.getElementById('price-value').textContent = data.previous_nifty_close ? formatNum(data.previous_nifty_close, 2) : '--';
+            document.getElementById('price-change').textContent = 'Previous Close';
+          }
           btn.classList.remove('loading');
           return;
         }
@@ -1095,19 +1152,38 @@
       const tf5m = indicators['5m'] || {};
       const tf15m = indicators['15m'] || {};
       
-      // 5 minute
-      updateIndicatorRow('5m', 'trend', tf5m.ma20, tf5m.ma50, tf5m.trend_signal);
-      updateIndicatorRow('5m', 'rsi', tf5m.rsi, null, tf5m.rsi_signal);
-      updateIndicatorRow('5m', 'adx', tf5m.adx, null, tf5m.adx_signal);
-      updateIndicatorRow('5m', 'supertrend', tf5m.supertrend, null, tf5m.supertrend_signal);
-      updateIndicatorRow('5m', 'vwap', tf5m.vwap, null, tf5m.vwap_signal);
+      // Check for errors
+      if (tf5m.error) {
+        console.warn('[DASHBOARD] 5m indicators error:', tf5m.error);
+        document.getElementById('indicators-5m').innerHTML = `
+          <div style="padding:20px;text-align:center;color:var(--text-muted);">
+            <i class="fas fa-exclamation-triangle" style="color:var(--accent-yellow);margin-right:8px;"></i>
+            5M data unavailable: ${tf5m.error}
+          </div>`;
+      } else {
+        // 5 minute
+        updateIndicatorRow('5m', 'trend', tf5m.ma20, tf5m.ma50, tf5m.trend_signal);
+        updateIndicatorRow('5m', 'rsi', tf5m.rsi, null, tf5m.rsi_signal);
+        updateIndicatorRow('5m', 'adx', tf5m.adx, null, tf5m.adx_signal);
+        updateIndicatorRow('5m', 'supertrend', tf5m.supertrend, null, tf5m.supertrend_signal);
+        updateIndicatorRow('5m', 'vwap', tf5m.vwap, null, tf5m.vwap_signal);
+      }
       
-      // 15 minute
-      updateIndicatorRow('15m', 'trend', tf15m.ma20, tf15m.ma50, tf15m.trend_signal);
-      updateIndicatorRow('15m', 'rsi', tf15m.rsi, null, tf15m.rsi_signal);
-      updateIndicatorRow('15m', 'adx', tf15m.adx, null, tf15m.adx_signal);
-      updateIndicatorRow('15m', 'supertrend', tf15m.supertrend, null, tf15m.supertrend_signal);
-      updateIndicatorRow('15m', 'vwap', tf15m.vwap, null, tf15m.vwap_signal);
+      if (tf15m.error) {
+        console.warn('[DASHBOARD] 15m indicators error:', tf15m.error);
+        document.getElementById('indicators-15m').innerHTML = `
+          <div style="padding:20px;text-align:center;color:var(--text-muted);">
+            <i class="fas fa-exclamation-triangle" style="color:var(--accent-yellow);margin-right:8px;"></i>
+            15M data unavailable: ${tf15m.error}
+          </div>`;
+      } else {
+        // 15 minute
+        updateIndicatorRow('15m', 'trend', tf15m.ma20, tf15m.ma50, tf15m.trend_signal);
+        updateIndicatorRow('15m', 'rsi', tf15m.rsi, null, tf15m.rsi_signal);
+        updateIndicatorRow('15m', 'adx', tf15m.adx, null, tf15m.adx_signal);
+        updateIndicatorRow('15m', 'supertrend', tf15m.supertrend, null, tf15m.supertrend_signal);
+        updateIndicatorRow('15m', 'vwap', tf15m.vwap, null, tf15m.vwap_signal);
+      }
     }
     
     function updateIndicatorRow(tf, name, value1, value2, signal) {

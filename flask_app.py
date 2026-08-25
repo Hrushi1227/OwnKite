@@ -761,9 +761,9 @@ def market_analysis_option_detail_api():
 def market_analysis_api():
     """Return comprehensive market analysis snapshot for the dashboard.
     
-    Data pipeline:
+    Data pipeline with detailed logging:
     1. Kite Authentication
-    2. Live Underlying Price
+    2. Live Underlying Price (or previous close if pre-market)
     3. Instrument Master
     4. Nearest Valid Expiry
     5. ATM Calculation
@@ -776,164 +776,251 @@ def market_analysis_api():
     12. Option Chain Analysis
     13. Decision Engine → CE / PE / WAIT
     """
+    # Data status tracking
+    data_status = {}
+    
     # Step 1: Check Kite authentication
+    logging.info("[KITE] Checking authentication status...")
     if "access_token" not in session:
+        logging.warning("[KITE] No access_token in session")
+        data_status["authentication"] = {"status": "UNAVAILABLE", "reason": "No Kite session found"}
         return jsonify({
             "error": "Kite session required",
             "error_code": "AUTH_REQUIRED",
             "error_detail": "Please connect your Kite account using the 'Connect Kite' button in the header.",
+            "data_status": data_status,
         }), 401
+    
+    logging.info("[KITE] Session found, access_token present")
+    data_status["authentication"] = {"status": "AUTHENTICATED"}
 
     try:
-        from market_analysis import build_market_analysis_payload
         from options.chain_builder import build_option_chain, get_atm_strike, get_nearest_options, calculate_strike_gap
         from liquidity.calculator import calculate_liquidity_score
         from indicators.technical import calculate_indicators, calculate_pivot_points
         from analysis.decision_engine import get_market_decision
-        import common_lib
 
         underlying = request.args.get("underlying", "NIFTY").upper()
         if underlying not in {"NIFTY", "BANKNIFTY", "SENSEX"}:
             underlying = "NIFTY"
+        
+        logging.info("[MARKET] Underlying requested: %s", underlying)
 
-        expiry = request.args.get("expiry")
+        requested_expiry = request.args.get("expiry")
 
-        market_map = {
-            "NIFTY": ("NSE:NIFTY 50", "NIFTY 50", 50),
-            "BANKNIFTY": ("NSE:NIFTY BANK", "BANKNIFTY", 100),
-            "SENSEX": ("BSE:SENSEX", "SENSEX", 100),
+        # Market configuration
+        market_config = {
+            "NIFTY": {"symbol": "NSE:NIFTY 50", "name": "NIFTY 50", "strike_gap": 50, "segment": "NFO-OPT"},
+            "BANKNIFTY": {"symbol": "NSE:NIFTY BANK", "name": "BANKNIFTY", "strike_gap": 100, "segment": "NFO-OPT"},
+            "SENSEX": {"symbol": "BSE:SENSEX", "name": "SENSEX", "strike_gap": 100, "segment": "BFO-OPT"},
         }
-        spot_symbol, market_name, strike_gap = market_map[underlying]
+        config = market_config[underlying]
+        spot_symbol = config["symbol"]
+        market_name = config["name"]
+        default_strike_gap = config["strike_gap"]
 
         # Check market timing
         market_timing = get_market_timing_status()
-        expiries = instrument_cache.get_upcoming_expiries(underlying, 8)
+        logging.info("[MARKET] Market status: %s - %s", market_timing["status"], market_timing["message"])
+        data_status["market_timing"] = {"status": market_timing["status"], "message": market_timing["message"]}
         
-        base_response = {
-            "underlying": underlying,
-            "market_name": market_name,
-            "expiry": expiry or (expiries[0] if expiries else None),
-            "expiries": expiries,
-            "live_updated_at": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S"),
-        }
-        
-        if market_timing["status"] != "open":
-            return jsonify({
-                **base_response,
-                "market_status": market_timing["status"],
-                "market_message": market_timing["message"],
-                "spot_price": 0,
-                "previous_nifty_close": 0,
-                "gift_nifty": None,
-                "decision": {
-                    "signal": "WAIT",
-                    "confidence": "N/A",
-                    "summary": "🟡 Market Closed",
-                    "reason": market_timing["message"],
-                    "confirmations": [],
-                    "conflicts": ["Market not in regular session"],
-                },
-                "indicators": {"5m": {}, "15m": {}},
-                "pivots": {},
-                "nearest_options": {"CE": [], "PE": [], "atm_strike": 0},
-                "option_chain": [],
-                "liquidity": {"score": 0, "label": "N/A", "details": "Market closed"},
-                "refresh_interval_seconds": 60,
-            })
-
         # Step 2: Get authenticated Kite client
-        kite = get_kite_client()
+        logging.info("[KITE] Getting authenticated Kite client...")
+        try:
+            kite = get_kite_client()
+            data_status["kite_client"] = {"status": "AVAILABLE"}
+            logging.info("[KITE] Kite client obtained successfully")
+        except Exception as exc:
+            logging.error("[KITE] Failed to get Kite client: %s", exc)
+            data_status["kite_client"] = {"status": "UNAVAILABLE", "reason": str(exc)}
+            return jsonify({
+                "error": "Kite client unavailable",
+                "error_code": "KITE_CLIENT_ERROR",
+                "error_detail": str(exc),
+                "data_status": data_status,
+            }), 200
         
-        # Step 2: Fetch live spot price
+        # Step 3: Fetch underlying quote
+        logging.info("[KITE] Fetching quote for %s...", spot_symbol)
+        spot_price = None
+        previous_close = None
+        instrument_token = None
+        
         try:
             quote = kite.quote(spot_symbol)
             quote_data = quote.get(spot_symbol, {})
-            spot_price = float(quote_data.get("last_price", 0) or 0)
-            previous_close = float(quote_data.get("ohlc", {}).get("close", spot_price) or spot_price)
+            
+            logging.info("[KITE] Quote response for %s: keys=%s", spot_symbol, list(quote_data.keys()))
+            
+            spot_price = quote_data.get("last_price")
+            if spot_price is not None:
+                spot_price = float(spot_price)
+            
+            ohlc = quote_data.get("ohlc", {})
+            previous_close = ohlc.get("close")
+            if previous_close is not None:
+                previous_close = float(previous_close)
+            
             instrument_token = quote_data.get("instrument_token")
             
-            if spot_price <= 0:
-                return jsonify({
-                    **base_response,
-                    "market_status": "open",
-                    "error": "Unable to fetch live spot price",
-                    "error_code": "SPOT_PRICE_UNAVAILABLE",
-                    "error_detail": f"Kite returned no price for {spot_symbol}. The API may be temporarily unavailable.",
-                    "spot_price": 0,
-                    "decision": {"signal": "WAIT", "confidence": "N/A", "reason": "Spot price unavailable"},
-                }), 200
+            logging.info("[KITE] spot_price=%s, previous_close=%s, instrument_token=%s", 
+                        spot_price, previous_close, instrument_token)
+            
+            if spot_price and spot_price > 0:
+                data_status["spot_price"] = {"status": "LIVE", "value": spot_price}
+            elif previous_close and previous_close > 0:
+                # Use previous close if no live price
+                spot_price = previous_close
+                data_status["spot_price"] = {"status": "PREVIOUS_CLOSE", "value": previous_close, "reason": "No live price, using previous close"}
+            else:
+                data_status["spot_price"] = {"status": "UNAVAILABLE", "reason": "Kite returned no price data"}
+                
         except Exception as exc:
-            logging.warning("Failed to fetch spot price for %s: %s", spot_symbol, exc)
-            return jsonify({
-                **base_response,
-                "error": "Spot price fetch failed",
-                "error_code": "KITE_API_ERROR",
-                "error_detail": str(exc),
-            }), 200
+            logging.error("[KITE] Quote fetch failed for %s: %s", spot_symbol, exc)
+            data_status["spot_price"] = {"status": "API_ERROR", "reason": str(exc)}
 
-        # Step 3: Fetch GIFT NIFTY for opening bias (NIFTY only)
+        # Step 4: Fetch GIFT NIFTY for opening bias (NIFTY only)
         gift_nifty = None
         if underlying == "NIFTY":
             try:
                 gift_quote = kite.quote("NSE:NIFTY GS")
                 gift_data = gift_quote.get("NSE:NIFTY GS", {})
-                gift_nifty = float(gift_data.get("last_price", 0) or 0)
-            except Exception:
-                pass
+                gift_nifty = float(gift_data.get("last_price") or 0) or None
+                logging.info("[KITE] GIFT NIFTY: %s", gift_nifty)
+            except Exception as exc:
+                logging.warning("[KITE] GIFT NIFTY fetch failed: %s", exc)
 
-        # Step 4: Get expiry
-        if not expiry:
-            expiry = expiries[0] if expiries else None
-        
-        if not expiry:
+        # Step 5: Get expiry dates from instrument cache
+        logging.info("[INSTRUMENTS] Fetching expiries for %s...", underlying)
+        try:
+            expiries = instrument_cache.get_upcoming_expiries(underlying, 8)
+            logging.info("[INSTRUMENTS] Found %d expiries: %s", len(expiries), expiries[:3] if expiries else [])
+            
+            if expiries:
+                data_status["instruments"] = {"status": "AVAILABLE", "expiry_count": len(expiries)}
+            else:
+                data_status["instruments"] = {"status": "EMPTY", "reason": "No expiries found. Please sync instruments first."}
+        except Exception as exc:
+            logging.error("[INSTRUMENTS] Failed to fetch expiries: %s", exc)
+            expiries = []
+            data_status["instruments"] = {"status": "ERROR", "reason": str(exc)}
+
+        # Select expiry
+        expiry = requested_expiry if requested_expiry in expiries else (expiries[0] if expiries else None)
+        logging.info("[OPTIONS] Selected expiry: %s", expiry)
+
+        # Build base response
+        base_response = {
+            "underlying": underlying,
+            "market_name": market_name,
+            "expiry": expiry,
+            "expiries": expiries,
+            "market_status": market_timing["status"],
+            "market_message": market_timing["message"],
+            "live_updated_at": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S"),
+            "data_status": data_status,
+        }
+
+        # If no spot price available, return early
+        if not spot_price or spot_price <= 0:
+            logging.warning("[MARKET] No valid spot price available")
             return jsonify({
                 **base_response,
-                "market_status": "open",
-                "spot_price": spot_price,
+                "spot_price": None,
                 "previous_nifty_close": previous_close,
-                "error": "No expiry dates available",
-                "error_code": "NO_EXPIRY",
-                "error_detail": f"No option expiries found for {underlying}. Please sync instruments first.",
-                "decision": {"signal": "WAIT", "confidence": "N/A", "reason": "No expiry available"},
+                "atm_strike": None,
+                "error": "Spot price unavailable",
+                "error_code": "SPOT_PRICE_UNAVAILABLE",
+                "error_detail": data_status.get("spot_price", {}).get("reason", "Unknown"),
+                "decision": {"signal": "WAIT", "confidence": "N/A", "reason": "Cannot calculate without spot price"},
+                "indicators": {"5m": {}, "15m": {}},
+                "pivots": {},
+                "nearest_options": {"CE": [], "PE": [], "atm_strike": None},
+                "option_chain": [],
+                "liquidity": {"score": None, "label": "N/A", "details": "Spot price unavailable"},
             }), 200
 
-        # Step 5: Calculate ATM strike
-        atm_strike = get_atm_strike(spot_price, strike_gap)
-        
-        # Step 6 & 7: Get option chain with live quotes
+        # If no expiry available, return early
+        if not expiry:
+            logging.warning("[OPTIONS] No expiry available")
+            return jsonify({
+                **base_response,
+                "spot_price": spot_price,
+                "previous_nifty_close": previous_close,
+                "atm_strike": None,
+                "error": "No expiry dates available",
+                "error_code": "NO_EXPIRY",
+                "error_detail": "No option expiries found. Please sync instruments first.",
+                "decision": {"signal": "WAIT", "confidence": "N/A", "reason": "No expiry available"},
+                "indicators": {"5m": {}, "15m": {}},
+                "pivots": {},
+                "nearest_options": {"CE": [], "PE": [], "atm_strike": None},
+                "option_chain": [],
+                "liquidity": {"score": None, "label": "N/A", "details": "No expiry available"},
+            }), 200
+
+        # Step 6: Calculate ATM strike
+        # Try to get actual strike gap from instruments first
+        logging.info("[OPTIONS] Fetching option chain for %s expiry %s...", underlying, expiry)
+        raw_chain = []
         try:
             raw_chain = instrument_cache.get_option_chain_for_expiry(underlying, expiry)
+            logging.info("[OPTIONS] Raw chain has %d instruments", len(raw_chain))
             
-            if not raw_chain:
-                return jsonify({
-                    **base_response,
-                    "market_status": "open",
-                    "spot_price": spot_price,
-                    "previous_nifty_close": previous_close,
-                    "atm_strike": atm_strike,
-                    "error": "Option chain unavailable",
-                    "error_code": "NO_INSTRUMENTS",
-                    "error_detail": f"No instruments found for {underlying} expiry {expiry}. Try syncing instruments.",
-                    "decision": {"signal": "WAIT", "confidence": "N/A", "reason": "Option chain unavailable"},
-                }), 200
-            
+            # Determine actual strike gap from instruments
+            if raw_chain:
+                strikes = sorted(set(inst.get("strike", 0) for inst in raw_chain if inst.get("strike")))
+                if len(strikes) >= 2:
+                    gaps = [strikes[i+1] - strikes[i] for i in range(len(strikes)-1)]
+                    actual_strike_gap = min(gaps) if gaps else default_strike_gap
+                    logging.info("[OPTIONS] Actual strike gap from instruments: %s (strikes sample: %s)", 
+                                actual_strike_gap, strikes[:5])
+                else:
+                    actual_strike_gap = default_strike_gap
+            else:
+                actual_strike_gap = default_strike_gap
+                data_status["option_chain"] = {"status": "EMPTY", "reason": f"No instruments found for {underlying} {expiry}"}
+                
+        except Exception as exc:
+            logging.error("[OPTIONS] Failed to fetch raw chain: %s", exc)
+            actual_strike_gap = default_strike_gap
+            data_status["option_chain"] = {"status": "ERROR", "reason": str(exc)}
+
+        atm_strike = get_atm_strike(spot_price, actual_strike_gap)
+        logging.info("[OPTIONS] ATM strike calculated: %s (spot=%s, gap=%s)", atm_strike, spot_price, actual_strike_gap)
+        data_status["atm_strike"] = {"status": "CALCULATED", "value": atm_strike, "strike_gap": actual_strike_gap}
+
+        # Step 7: Filter to nearby strikes and fetch live quotes
+        enriched_chain = []
+        if raw_chain:
             # Filter to nearby strikes (ATM ± 10 strikes)
             nearby_strikes = set()
             for i in range(-10, 11):
-                nearby_strikes.add(atm_strike + i * strike_gap)
+                nearby_strikes.add(atm_strike + i * actual_strike_gap)
             
             filtered_chain = [inst for inst in raw_chain if inst.get("strike") in nearby_strikes]
+            logging.info("[OPTIONS] Filtered to %d instruments near ATM", len(filtered_chain))
             
-            # Fetch live quotes for the filtered chain
-            enriched_chain = build_option_chain(kite, underlying, expiry, filtered_chain)
-            
-        except Exception as exc:
-            logging.warning("Option chain build failed: %s", exc)
-            enriched_chain = []
+            # Fetch live quotes
+            if filtered_chain:
+                logging.info("[OPTIONS] Fetching live quotes for %d instruments...", len(filtered_chain))
+                try:
+                    enriched_chain = build_option_chain(kite, underlying, expiry, filtered_chain)
+                    logging.info("[OPTIONS] Enriched chain has %d instruments with quotes", len(enriched_chain))
+                    data_status["option_quotes"] = {"status": "LIVE", "count": len(enriched_chain)}
+                except Exception as exc:
+                    logging.error("[OPTIONS] Quote fetch failed: %s", exc)
+                    enriched_chain = filtered_chain  # Fall back to metadata only
+                    data_status["option_quotes"] = {"status": "ERROR", "reason": str(exc)}
+            else:
+                data_status["option_quotes"] = {"status": "EMPTY", "reason": "No instruments in ATM range"}
 
-        # Step 8: Get nearest options with liquidity scores
-        nearest_options = get_nearest_options(enriched_chain, spot_price, strike_gap, count=3)
-        
+        # Step 8: Get nearest options
+        logging.info("[OPTIONS] Building nearest options...")
+        nearest_options = get_nearest_options(enriched_chain, spot_price, actual_strike_gap, count=3)
+        logging.info("[OPTIONS] Nearest CE: %d, Nearest PE: %d", 
+                    len(nearest_options.get("CE", [])), len(nearest_options.get("PE", [])))
+
         # Add liquidity scores to each option
         for opt_type in ["CE", "PE"]:
             for opt in nearest_options.get(opt_type, []):
@@ -948,10 +1035,10 @@ def market_analysis_api():
                 )
                 opt["liquidity_score"] = liq.get("score", 0)
                 opt["liquidity_label"] = liq.get("label", "")
-        
-        # Calculate overall liquidity (from ATM CE)
+
+        # Calculate overall liquidity
         atm_ce = next((o for o in nearest_options.get("CE", []) if o.get("strike") == atm_strike), None)
-        if atm_ce:
+        if atm_ce and atm_ce.get("ltp", 0) > 0:
             overall_liquidity = calculate_liquidity_score(
                 volume=atm_ce.get("volume", 0),
                 oi=atm_ce.get("oi", 0),
@@ -961,14 +1048,17 @@ def market_analysis_api():
                 bid_qty=atm_ce.get("bid_qty", 0),
                 ask_qty=atm_ce.get("ask_qty", 0),
             )
+            logging.info("[LIQUIDITY] ATM CE liquidity score: %s", overall_liquidity.get("score"))
         else:
-            overall_liquidity = {"score": 0, "label": "N/A", "details": "ATM CE not found"}
+            overall_liquidity = {"score": None, "label": "N/A", "details": "ATM CE data unavailable"}
+            logging.warning("[LIQUIDITY] ATM CE not found or no price")
 
-        # Step 9: Fetch candles for indicators (5m and 15m)
+        # Step 9: Fetch historical candles
         candles_5m = []
         candles_15m = []
         
         if instrument_token:
+            logging.info("[HISTORICAL] Fetching candles for token %s...", instrument_token)
             try:
                 now = datetime.now(IST)
                 from_dt = (now - timedelta(days=3)).strftime("%Y-%m-%d %H:%M:%S")
@@ -980,6 +1070,7 @@ def market_analysis_api():
                     {"open": c["open"], "high": c["high"], "low": c["low"], "close": c["close"], "volume": c["volume"]}
                     for c in (raw_5m or [])[-100:]
                 ]
+                logging.info("[HISTORICAL] 5m candles: %d", len(candles_5m))
                 
                 # Fetch 15-minute candles
                 raw_15m = kite.historical_data(instrument_token, from_dt, to_dt, "15minute")
@@ -987,29 +1078,71 @@ def market_analysis_api():
                     {"open": c["open"], "high": c["high"], "low": c["low"], "close": c["close"], "volume": c["volume"]}
                     for c in (raw_15m or [])[-50:]
                 ]
+                logging.info("[HISTORICAL] 15m candles: %d", len(candles_15m))
+                
+                data_status["historical_data"] = {
+                    "status": "AVAILABLE" if (candles_5m or candles_15m) else "EMPTY",
+                    "5m_count": len(candles_5m),
+                    "15m_count": len(candles_15m),
+                }
             except Exception as exc:
-                logging.warning("Failed to fetch historical candles: %s", exc)
+                logging.error("[HISTORICAL] Failed to fetch candles: %s", exc)
+                data_status["historical_data"] = {"status": "ERROR", "reason": str(exc)}
+        else:
+            logging.warning("[HISTORICAL] No instrument_token available for historical data")
+            data_status["historical_data"] = {"status": "UNAVAILABLE", "reason": "No instrument token"}
 
         # Step 10: Calculate indicators
-        indicators_5m = calculate_indicators(candles_5m, spot_price) if candles_5m else {}
-        indicators_15m = calculate_indicators(candles_15m, spot_price) if candles_15m else {}
+        logging.info("[INDICATORS] Calculating indicators...")
+        indicators_5m = {}
+        indicators_15m = {}
         
+        if candles_5m:
+            try:
+                indicators_5m = calculate_indicators(candles_5m, spot_price)
+                logging.info("[INDICATORS] 5m indicators: %s", list(indicators_5m.keys()))
+            except Exception as exc:
+                logging.error("[INDICATORS] 5m calculation failed: %s", exc)
+                indicators_5m = {"error": str(exc)}
+        else:
+            indicators_5m = {"error": "No 5m candle data available"}
+            
+        if candles_15m:
+            try:
+                indicators_15m = calculate_indicators(candles_15m, spot_price)
+                logging.info("[INDICATORS] 15m indicators: %s", list(indicators_15m.keys()))
+            except Exception as exc:
+                logging.error("[INDICATORS] 15m calculation failed: %s", exc)
+                indicators_15m = {"error": str(exc)}
+        else:
+            indicators_15m = {"error": "No 15m candle data available"}
+
         # Step 11: Calculate pivot points
-        pivots = calculate_pivot_points(candles_15m) if candles_15m else {}
-        
+        pivots = {}
+        if candles_15m:
+            try:
+                pivots = calculate_pivot_points(candles_15m)
+                logging.info("[INDICATORS] Pivots: %s", pivots)
+            except Exception as exc:
+                logging.error("[INDICATORS] Pivot calculation failed: %s", exc)
+
         # Step 12 & 13: Run decision engine
+        logging.info("[DECISION] Running decision engine...")
         try:
-            decision = get_market_decision(
+            decision_result = get_market_decision(
                 spot_price=spot_price,
-                candles_5m=candles_5m,
                 candles_15m=candles_15m,
+                candles_5m=candles_5m,
+                indicators_15m=indicators_15m,
+                indicators_5m=indicators_5m,
                 option_chain=enriched_chain,
                 atm_strike=atm_strike,
-                indicators_5m=indicators_5m,
-                indicators_15m=indicators_15m,
             )
+            # Convert MarketDecision dataclass to dict
+            decision = decision_result.to_dict()
+            logging.info("[DECISION] Result: signal=%s, confidence=%s", decision.get("signal"), decision.get("confidence"))
         except Exception as exc:
-            logging.warning("Decision engine failed: %s", exc)
+            logging.error("[DECISION] Engine failed: %s", exc)
             decision = {
                 "signal": "WAIT",
                 "confidence": "Low",
@@ -1023,15 +1156,15 @@ def market_analysis_api():
         for row in enriched_chain:
             row["is_atm"] = row.get("strike") == atm_strike
 
-        # Build response
-        return jsonify({
+        # Build final response
+        logging.info("[RESPONSE] Building final response...")
+        response = {
             **base_response,
-            "market_status": "open",
-            "market_message": "Market is open. Live data available.",
             "spot_price": spot_price,
             "previous_nifty_close": previous_close,
             "gift_nifty": gift_nifty,
             "atm_strike": atm_strike,
+            "strike_gap": actual_strike_gap,
             "decision": decision,
             "indicators": {
                 "5m": indicators_5m,
@@ -1039,17 +1172,26 @@ def market_analysis_api():
             },
             "pivots": pivots,
             "nearest_options": nearest_options,
-            "option_chain": enriched_chain[:11],  # ATM ± 5 strikes
+            "option_chain": enriched_chain[:11] if enriched_chain else [],
             "liquidity": overall_liquidity,
-            "refresh_interval_seconds": 15,
-        })
+            "refresh_interval_seconds": 15 if market_timing["status"] == "open" else 60,
+        }
+        
+        logging.info("[RESPONSE] Complete. spot_price=%s, atm=%s, CE_count=%d, PE_count=%d, chain_count=%d",
+                    spot_price, atm_strike, 
+                    len(nearest_options.get("CE", [])), 
+                    len(nearest_options.get("PE", [])),
+                    len(enriched_chain))
+        
+        return jsonify(response)
         
     except Exception as exc:
-        logging.exception("market analysis endpoint error")
+        logging.exception("[ERROR] Market analysis endpoint error")
         return jsonify({
             "error": "Internal server error",
             "error_code": "SERVER_ERROR",
             "error_detail": str(exc),
+            "data_status": data_status,
         }), 500
 
 

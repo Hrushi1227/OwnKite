@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Market Analysis Dashboard</title>
+    <style>
+      body {
+        font-family: "Segoe UI", sans-serif;
+        background: #0f172a;
+        color: #e2e8f0;
+        margin: 0;
+      }
+      .wrap {
+        max-width: 1200px;
+        margin: 24px auto;
+        padding: 0 16px 40px;
+      }
+      .card {
+        background: #111827;
+        border: 1px solid #334155;
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .chips {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .chip {
+        background: #1e293b;
+        padding: 6px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+      }
+      h2,
+      h3 {
+        margin: 0 0 12px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        border-bottom: 1px solid #334155;
+        padding: 8px 6px;
+        text-align: left;
+        font-size: 13px;
+      }
+      .status {
+        font-weight: 700;
+      }
+      .bullish {
+        color: #4ade80;
+      }
+      .bearish {
+        color: #f87171;
+      }
+      .neutral {
+        color: #fbbf24;
+      }
+      .conflict {
+        color: #a78bfa;
+      }
+      .selector-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        margin: 14px 0;
+      }
+      select,
+      button {
+        background: #0f172a;
+        color: #e2e8f0;
+        border: 1px solid #475569;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 14px;
+      }
+      button {
+        cursor: pointer;
+      }
+      .selection-box {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+      }
+      .metric {
+        margin-bottom: 8px;
+      }
+      .label {
+        color: #94a3b8;
+        font-size: 12px;
+      }
+      .value {
+        font-size: 16px;
+        font-weight: 600;
+        color: #f8fafc;
+      }
+    </style>
+  </head>
+  <body>
+    {% include '_header_partial.html' %}
+    <div class="wrap">
+      <div class="card">
+        <div class="header">
+          <div>
+            <h2>Market Analysis Dashboard</h2>
+            <div id="market-name">Loading...</div>
+          </div>
+          <div class="header-actions">
+            <div class="status" id="market-bias">--</div>
+            <button id="refresh-btn" type="button">Refresh</button>
+          </div>
+        </div>
+
+        <div class="selector-row">
+          <label>
+            Underlying
+            <select id="underlying-select">
+              <option value="NIFTY">NIFTY 50</option>
+              <option value="BANKNIFTY">BANKNIFTY</option>
+              <option value="SENSEX">SENSEX</option>
+            </select>
+          </label>
+          <label>
+            Expiry
+            <select id="expiry-select"></select>
+          </label>
+          <label>
+            Option Type
+            <select id="option-type-select">
+              <option value="CE">CE</option>
+              <option value="PE">PE</option>
+            </select>
+          </label>
+          <label>
+            Strike
+            <select id="strike-select"></select>
+          </label>
+        </div>
+
+        <div
+          id="api-status"
+          class="chip"
+          style="display: none; margin-top: 12px"
+        ></div>
+        <div class="chips" id="signal-chips" style="margin-top: 14px"></div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3>Overview</h3>
+          <div>Spot: <span id="spot-price">--</span></div>
+          <div>GIFT NIFTY: <span id="gift-nifty">--</span></div>
+          <div>Opening bias: <span id="opening-bias">--</span></div>
+          <div>Decision: <span id="decision-summary">--</span></div>
+          <div>Last refresh: <span id="last-refresh">--</span></div>
+        </div>
+        <div class="card">
+          <h3>Indicators</h3>
+          <div>MA20: <span id="ma20">--</span></div>
+          <div>MA50: <span id="ma50">--</span></div>
+          <div>RSI(14): <span id="rsi14">--</span></div>
+          <div>ADX(14): <span id="adx14">--</span></div>
+        </div>
+        <div class="card">
+          <h3>Liquidity</h3>
+          <div>Score: <span id="liquidity-score">--</span></div>
+          <div>Label: <span id="liquidity-label">--</span></div>
+          <div id="liquidity-details">--</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Selected option monitor</h3>
+        <div class="selection-box" id="selection-box">
+          <div class="card">
+            <div class="label">Selected contract</div>
+            <div class="value" id="selected-contract">--</div>
+          </div>
+          <div class="card">
+            <div class="label">LTP</div>
+            <div class="value" id="selected-ltp">--</div>
+          </div>
+          <div class="card">
+            <div class="label">OI</div>
+            <div class="value" id="selected-oi">--</div>
+          </div>
+          <div class="card">
+            <div class="label">Volume</div>
+            <div class="value" id="selected-volume">--</div>
+          </div>
+          <div class="card">
+            <div class="label">Change in OI</div>
+            <div class="value" id="selected-change-oi">--</div>
+          </div>
+          <div class="card">
+            <div class="label">Signal</div>
+            <div class="value" id="selected-signal">--</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Option-chain preview</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Strike</th>
+              <th>CE OI</th>
+              <th>PE OI</th>
+              <th>CE vol</th>
+              <th>PE vol</th>
+            </tr>
+          </thead>
+          <tbody id="option-chain-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <script>
+      const underlyingSelect = document.getElementById("underlying-select");
+      const expirySelect = document.getElementById("expiry-select");
+      const optionTypeSelect = document.getElementById("option-type-select");
+      const strikeSelect = document.getElementById("strike-select");
+      const refreshButton = document.getElementById("refresh-btn");
+
+      let liveData = null;
+      let refreshTimer = null;
+
+      function renderValue(value, fallback = "N/A") {
+        if (
+          value === null ||
+          value === undefined ||
+          value === "" ||
+          Number.isNaN(Number(value))
+        ) {
+          return fallback;
+        }
+        if (typeof value === "number" && value === 0) {
+          return fallback;
+        }
+        return value;
+      }
+
+      function setSelectionFromData() {
+        if (!liveData || !liveData.nearest_options) return;
+        const type = optionTypeSelect.value;
+        const rows = liveData.nearest_options[type] || [];
+        strikeSelect.innerHTML = "";
+        rows.forEach((row) => {
+          const opt = document.createElement("option");
+          opt.value = String(row.strike);
+          opt.textContent = `${row.strike} (${row.signal})`;
+          strikeSelect.appendChild(opt);
+        });
+        if (!rows.length) {
+          const opt = document.createElement("option");
+          opt.value = "";
+          opt.textContent = "No nearby strikes";
+          strikeSelect.appendChild(opt);
+          document.getElementById("selected-contract").textContent =
+            "No nearby strikes";
+          document.getElementById("selected-ltp").textContent = "N/A";
+          document.getElementById("selected-oi").textContent = "N/A";
+          document.getElementById("selected-volume").textContent = "N/A";
+          document.getElementById("selected-change-oi").textContent = "N/A";
+          document.getElementById("selected-signal").textContent = "N/A";
+          return;
+        } else if (!strikeSelect.value) {
+          strikeSelect.value = String(rows[0].strike);
+        }
+        updateSelectedContract();
+      }
+
+      function updateSelectedContract() {
+        if (!liveData || !liveData.nearest_options) return;
+        const type = optionTypeSelect.value;
+        const rows = liveData.nearest_options[type] || [];
+        const selectedStrike = strikeSelect.value;
+        const row =
+          rows.find((item) => String(item.strike) === selectedStrike) ||
+          rows[0] ||
+          null;
+
+        if (!row) {
+          document.getElementById("selected-contract").textContent = "--";
+          document.getElementById("selected-ltp").textContent = "N/A";
+          document.getElementById("selected-oi").textContent = "N/A";
+          document.getElementById("selected-volume").textContent = "N/A";
+          document.getElementById("selected-change-oi").textContent = "N/A";
+          document.getElementById("selected-signal").textContent = "N/A";
+          return;
+        }
+
+        const ltp = type === "CE" ? row.ce_ltp : row.pe_ltp;
+        const oi = type === "CE" ? row.ce_oi : row.pe_oi;
+        const volume = type === "CE" ? row.ce_volume : row.pe_volume;
+        const changeOi = type === "CE" ? row.ce_change_oi : row.pe_change_oi;
+
+        document.getElementById("selected-contract").textContent =
+          `${liveData.underlying || "NIFTY"} ${type} ${row.strike}`;
+        document.getElementById("selected-ltp").textContent = renderValue(
+          ltp,
+          "N/A",
+        );
+        document.getElementById("selected-oi").textContent = renderValue(
+          oi,
+          "N/A",
+        );
+        document.getElementById("selected-volume").textContent = renderValue(
+          volume,
+          "N/A",
+        );
+        document.getElementById("selected-change-oi").textContent = renderValue(
+          changeOi,
+          "N/A",
+        );
+        document.getElementById("selected-signal").textContent = renderValue(
+          row.signal,
+          "N/A",
+        );
+      }
+
+      async function loadExpiries() {
+        const underlying = underlyingSelect.value;
+        try {
+          const res = await fetch(
+            `/api/market-analysis?underlying=${encodeURIComponent(underlying)}`,
+          );
+          if (!res.ok) {
+            expirySelect.innerHTML = '<option value="">No expiry</option>';
+            return;
+          }
+          const data = await res.json();
+          const expiries = Array.isArray(data.expiries) ? data.expiries : [];
+          expirySelect.innerHTML = "";
+          if (!expiries.length) {
+            expirySelect.innerHTML =
+              '<option value="">No expiry available</option>';
+            return;
+          }
+          expiries.forEach((expiry) => {
+            const opt = document.createElement("option");
+            opt.value = expiry;
+            opt.textContent = expiry;
+            expirySelect.appendChild(opt);
+          });
+          const selectedExpiry = data.expiry || expiries[0];
+          if (selectedExpiry) {
+            expirySelect.value = selectedExpiry;
+          }
+        } catch (error) {
+          expirySelect.innerHTML =
+            '<option value="">No expiry available</option>';
+        }
+      }
+
+      async function loadAnalysis() {
+        const underlying = underlyingSelect.value;
+        const expiry = expirySelect.value || "";
+        const statusEl = document.getElementById("api-status");
+        const query = new URLSearchParams({
+          underlying,
+          ...(expiry ? { expiry } : {}),
+        });
+        const res = await fetch(`/api/market-analysis?${query.toString()}`);
+
+        if (!res.ok) {
+          const payload = await res.json().catch(() => ({}));
+          const message = payload.error || "Market data is unavailable.";
+          statusEl.style.display = "inline-block";
+          statusEl.textContent = `Data unavailable: ${message}`;
+          statusEl.style.background = "#3f2d2d";
+          statusEl.style.borderColor = "#ef4444";
+          document.getElementById("market-name").textContent = underlying;
+          document.getElementById("spot-price").textContent = "--";
+          document.getElementById("gift-nifty").textContent = "--";
+          document.getElementById("opening-bias").textContent = "--";
+          document.getElementById("decision-summary").textContent = "--";
+          document.getElementById("ma20").textContent = "--";
+          document.getElementById("ma50").textContent = "--";
+          document.getElementById("rsi14").textContent = "--";
+          document.getElementById("adx14").textContent = "--";
+          document.getElementById("liquidity-score").textContent = "--";
+          document.getElementById("liquidity-label").textContent = "--";
+          document.getElementById("liquidity-details").textContent = "--";
+          document.getElementById("last-refresh").textContent = "--";
+          document.getElementById("signal-chips").innerHTML = "";
+          document.getElementById("option-chain-body").innerHTML = "";
+          document.getElementById("selected-contract").textContent = "--";
+          document.getElementById("selected-ltp").textContent = "--";
+          document.getElementById("selected-oi").textContent = "--";
+          document.getElementById("selected-volume").textContent = "--";
+          document.getElementById("selected-change-oi").textContent = "--";
+          document.getElementById("selected-signal").textContent = "--";
+          return;
+        }
+
+        const data = await res.json();
+        liveData = data;
+        statusEl.style.display = "none";
+        statusEl.textContent = "";
+
+        const marketStatus = data.market_status || "open";
+        const marketMessage = data.market_message || "";
+
+        document.getElementById("market-name").textContent =
+          data.market_name || underlying;
+        const biasEl = document.getElementById("market-bias");
+        biasEl.textContent = data.market_bias || "-";
+        biasEl.className =
+          "status " +
+          (data.market_bias === "Bullish"
+            ? "bullish"
+            : data.market_bias === "Bearish"
+              ? "bearish"
+              : data.market_bias === "Neutral"
+                ? "neutral"
+                : "conflict");
+
+        if (marketStatus === "closed" || marketStatus === "pre_market") {
+          document.getElementById("spot-price").textContent = "N/A";
+          document.getElementById("gift-nifty").textContent = "N/A";
+          document.getElementById("opening-bias").textContent =
+            marketStatus === "pre_market" ? "Pre-open" : "Market closed";
+          document.getElementById("decision-summary").textContent =
+            marketMessage || "Waiting for market open";
+          document.getElementById("ma20").textContent = "N/A";
+          document.getElementById("ma50").textContent = "N/A";
+          document.getElementById("rsi14").textContent = "N/A";
+          document.getElementById("adx14").textContent = "N/A";
+          document.getElementById("liquidity-score").textContent = "0";
+          document.getElementById("liquidity-label").textContent =
+            "Market closed";
+          document.getElementById("liquidity-details").textContent =
+            marketMessage || "Waiting for market open";
+          document.getElementById("last-refresh").textContent =
+            data.live_updated_at || "--";
+          document.getElementById("signal-chips").innerHTML = "";
+          document.getElementById("option-chain-body").innerHTML = "";
+          document.getElementById("selected-contract").textContent =
+            "Market closed";
+          document.getElementById("selected-ltp").textContent = "N/A";
+          document.getElementById("selected-oi").textContent = "N/A";
+          document.getElementById("selected-volume").textContent = "N/A";
+          document.getElementById("selected-change-oi").textContent = "N/A";
+          document.getElementById("selected-signal").textContent = "N/A";
+          return;
+        }
+
+        document.getElementById("spot-price").textContent =
+          data.spot_price ?? "--";
+        document.getElementById("gift-nifty").textContent =
+          data.gift_nifty ?? "--";
+        document.getElementById("opening-bias").textContent =
+          data.opening_bias ?? "--";
+        document.getElementById("decision-summary").textContent =
+          data.decision?.summary || "--";
+        document.getElementById("ma20").textContent =
+          data.indicators?.ma20 ?? "--";
+        document.getElementById("ma50").textContent =
+          data.indicators?.ma50 ?? "--";
+        document.getElementById("rsi14").textContent =
+          data.indicators?.rsi14 ?? "--";
+        document.getElementById("adx14").textContent =
+          data.indicators?.adx14 ?? "--";
+        document.getElementById("liquidity-score").textContent =
+          data.liquidity?.score ?? "--";
+        document.getElementById("liquidity-label").textContent =
+          data.liquidity?.label ?? "--";
+        document.getElementById("liquidity-details").textContent =
+          data.liquidity?.details ?? "--";
+        document.getElementById("last-refresh").textContent =
+          data.live_updated_at || "--";
+
+        const chips = document.getElementById("signal-chips");
+        chips.innerHTML = "";
+        (data.signals || []).forEach((sig) => {
+          const chip = document.createElement("span");
+          chip.className = "chip";
+          chip.textContent = sig;
+          chips.appendChild(chip);
+        });
+
+        const tbody = document.getElementById("option-chain-body");
+        tbody.innerHTML = "";
+        (data.option_chain || []).forEach((item) => {
+          const row = document.createElement("tr");
+          row.innerHTML = `
+            <td>${item.strike ?? "-"}</td>
+            <td>${item.ce_oi ?? "-"}</td>
+            <td>${item.pe_oi ?? "-"}</td>
+            <td>${item.ce_volume ?? "-"}</td>
+            <td>${item.pe_volume ?? "-"}</td>
+          `;
+          tbody.appendChild(row);
+        });
+
+        setSelectionFromData();
+      }
+
+      underlyingSelect.addEventListener("change", async () => {
+        await loadExpiries();
+        await loadAnalysis();
+      });
+      expirySelect.addEventListener("change", () => {
+        loadAnalysis();
+      });
+      optionTypeSelect.addEventListener("change", () => {
+        setSelectionFromData();
+      });
+      strikeSelect.addEventListener("change", () => {
+        updateSelectedContract();
+      });
+      refreshButton.addEventListener("click", () => {
+        loadAnalysis();
+      });
+
+      loadExpiries();
+      loadAnalysis();
+      refreshTimer = setInterval(loadAnalysis, 15000);
+    </script>
+  </body>
+</html>

@@ -641,31 +641,31 @@ def get_token_for_script(user_provided_token=None):
     """
     if user_provided_token:
         return user_provided_token
-    
+
     if "access_token" in session:
         return "access:" + session["access_token"]
-        
+
     return None
 
 
 def get_authenticated_kite_client(data: dict) -> KiteConnect:
     """Return an authenticated KiteConnect client using data or session.
-    
-    Tries request_token from data first (and persists to session), 
+
+    Tries request_token from data first (and persists to session),
     then falls back to session access_token.
-    
+
     Args:
         data: Dictionary which may contain 'request_token'.
-        
+
     Returns:
         KiteConnect: An authenticated client.
-        
+
     Raises:
         RuntimeError: If no authentication is available.
     """
     request_token = data.get("request_token")
     kite = KiteConnect(api_key=kite_api_key)
-    
+
     if request_token:
         try:
             auth_data = kite.generate_session(request_token, api_secret=kite_api_secret)
@@ -691,7 +691,7 @@ def get_authenticated_kite_client(data: dict) -> KiteConnect:
             raise RuntimeError("Authentication required. Please connect Kite in the header.")
     else:
         raise RuntimeError("Authentication required. Please connect Kite in the header.")
-        
+
     return kite
 
 
@@ -838,6 +838,282 @@ if not os.path.exists(LOG_DIR):
 def home_page() -> str:
     """Render the home page with links to all modules."""
     return render_template("home.html")
+
+
+@app.route("/market-analysis")
+def market_analysis_dashboard() -> str:
+    """Render the market analysis dashboard."""
+    return render_template("market_analysis_dashboard.html")
+
+
+@app.route("/market-analysis/option")
+def market_analysis_option_detail() -> str:
+    """Render the detailed option analysis view."""
+    return render_template("market_analysis_option_detail.html")
+
+
+@app.route("/api/market-analysis/option")
+def market_analysis_option_detail_api():
+    """Return the selected option snapshot and chart-ready analysis payload."""
+    if "access_token" not in session:
+        return jsonify({"error": "Kite session required. Please connect Kite from the app header first."}), 401
+
+    underlying = request.args.get("underlying", "NIFTY").upper()
+    option_type = request.args.get("option_type", "CE").upper()
+    strike = request.args.get("strike")
+    if not strike:
+        return jsonify({"error": "strike required"}), 400
+
+    try:
+        from market_analysis import build_option_analysis, coerce_market_analysis_payload
+        import common_lib
+        import instrument_cache
+
+        if underlying not in {"NIFTY", "BANKNIFTY", "SENSEX"}:
+            underlying = "NIFTY"
+
+        market_map = {
+            "NIFTY": (common_lib.get_nifty_current_quote, "NIFTY 50"),
+            "BANKNIFTY": (common_lib.get_bank_nifty_current_quote, "BANKNIFTY"),
+            "SENSEX": (common_lib.get_sensex_current_quote, "SENSEX"),
+        }
+        quote_fn, _ = market_map[underlying]
+        quote = quote_fn()
+        spot_price = float(quote.get("last_price", 0.0) or 0.0)
+        candles = []
+        token = quote.get("instrument_token")
+        if token:
+            try:
+                now = datetime.now(common_lib.IST)
+                from_dt = (now - timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S")
+                to_dt = now.strftime("%Y-%m-%d %H:%M:%S")
+                raw = common_lib.kite.historical_data(token, from_dt, to_dt, "5minute")
+                candles = [
+                    {
+                        "timeframe": "5m",
+                        "open": float(item.get("open", 0.0) or 0.0),
+                        "high": float(item.get("high", 0.0) or 0.0),
+                        "low": float(item.get("low", 0.0) or 0.0),
+                        "close": float(item.get("close", 0.0) or 0.0),
+                        "volume": float(item.get("volume", 0) or 0),
+                    }
+                    for item in (raw or [])[-200:]
+                ]
+            except Exception:
+                candles = []
+
+        segment_map = {"NIFTY": "NFO-OPT", "BANKNIFTY": "NFO-OPT", "SENSEX": "BFO-OPT"}
+        expiry = None
+        option_chain = []
+        try:
+            conn = instrument_cache.get_db_connection()
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT DISTINCT expiry
+                FROM instruments
+                WHERE name = ? AND segment = ? AND expiry >= date('now')
+                ORDER BY expiry ASC
+                LIMIT 1
+                """,
+                (underlying, segment_map[underlying]),
+            )
+            row = cursor.fetchone()
+            conn.close()
+            if row:
+                expiry = row["expiry"]
+                option_chain = instrument_cache.get_option_chain_for_expiry(underlying, expiry)
+        except Exception:
+            option_chain = []
+
+        payload = coerce_market_analysis_payload(
+            market_name=market_map[underlying][1],
+            spot_price=spot_price,
+            candles=candles,
+            option_chain=option_chain,
+            gift_nifty=None,
+            previous_nifty_close=spot_price,
+        )
+        payload["selected_option"] = build_option_analysis(
+            underlying=underlying,
+            option_type=option_type,
+            strike=float(strike),
+            spot_price=spot_price,
+            candles=candles,
+            option_chain=option_chain,
+        )
+        payload["underlying"] = underlying
+        payload["underlying_display"] = market_map[underlying][1]
+        payload["expiry"] = expiry
+        payload["chart"] = {"candles": candles}
+        return jsonify(payload)
+    except Exception as exc:
+        logging.exception("market analysis option detail error")
+        return jsonify({"error": str(exc)}), 500
+
+
+@app.route("/api/market-analysis")
+def market_analysis_api():
+    """Return a compact market analysis snapshot for the UI.
+
+    Supports the current underlying selection (NIFTY, BANKNIFTY, SENSEX) and
+    includes the nearest 3 CE and 3 PE strikes around the latest spot price so the
+    UI can present a live strike selector without exposing any credentials.
+    """
+    if "access_token" not in session:
+        return jsonify({"error": "Kite session required. Please connect Kite from the app header first."}), 401
+
+    try:
+        from market_analysis import coerce_market_analysis_payload
+        import common_lib
+        import instrument_cache
+
+        underlying = request.args.get("underlying", "NIFTY").upper()
+        if underlying not in {"NIFTY", "BANKNIFTY", "SENSEX"}:
+            underlying = "NIFTY"
+
+        expiry = request.args.get("expiry")
+        if not expiry:
+            expiry_candidates = instrument_cache.get_upcoming_expiries(underlying, 5)
+            expiry = expiry_candidates[0] if expiry_candidates else None
+
+        market_map = {
+            "NIFTY": (common_lib.get_nifty_current_quote, "NIFTY 50"),
+            "BANKNIFTY": (common_lib.get_bank_nifty_current_quote, "BANKNIFTY"),
+            "SENSEX": (common_lib.get_sensex_current_quote, "SENSEX"),
+        }
+
+        market_name = market_map[underlying][1]
+        spot_price = 0.0
+        gift_nifty = None
+        previous_nifty_close = 0.0
+        candles = []
+        option_chain = []
+        latest_expiry = None
+
+        market_timing = get_market_timing_status()
+        if market_timing["status"] != "open":
+            payload = {
+                "market_name": market_name,
+                "market_status": market_timing["status"],
+                "market_message": market_timing["message"],
+                "spot_price": 0.0,
+                "gift_nifty": gift_nifty,
+                "previous_nifty_close": previous_nifty_close,
+                "opening_bias": "market-closed",
+                "signals": [market_timing["message"]],
+                "decision": {
+                    "summary": market_timing["message"],
+                    "confidence": "Low",
+                    "status": market_timing["status"],
+                    "reason": "The Indian market is outside the regular 09:15–15:30 IST session. Wait for live market data.",
+                },
+                "support": 0.0,
+                "resistance": 0.0,
+                "indicators": {
+                    "ma20": "N/A",
+                    "ma50": "N/A",
+                    "rsi14": "N/A",
+                    "adx14": "N/A",
+                },
+                "option_chain": [],
+                "liquidity": {"score": 0, "label": "Market closed", "details": market_timing["message"]},
+                "nearest_options": {"CE": [], "PE": [], "atm_strike": 0.0},
+                "underlying": underlying,
+                "expiry": latest_expiry,
+                "expiries": instrument_cache.get_upcoming_expiries(underlying, 8),
+                "live_updated_at": datetime.now(common_lib.IST).strftime("%Y-%m-%d %H:%M:%S"),
+                "refresh_interval_seconds": 15,
+                "chart": {"candles": candles},
+            }
+            return jsonify(payload)
+
+        try:
+            quote_fn, _ = market_map[underlying]
+            quote = quote_fn()
+            spot_price = float(quote.get("last_price", 0.0) or 0.0)
+            previous_nifty_close = float(quote.get("previous_close", spot_price) or spot_price)
+
+            try:
+                if underlying == "NIFTY":
+                    gift_quote = common_lib.get_gift_nifty_current_quote()
+                    gift_nifty = float(gift_quote.get("last_price", 0.0) or 0.0)
+            except Exception:
+                gift_nifty = None
+
+            token = quote.get("instrument_token")
+            if token:
+                try:
+                    now = datetime.now(common_lib.IST)
+                    from_dt = (now - timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S")
+                    to_dt = now.strftime("%Y-%m-%d %H:%M:%S")
+                    raw = common_lib.kite.historical_data(token, from_dt, to_dt, "5minute")
+                    candles = [
+                        {
+                            "timeframe": "5m",
+                            "open": float(item.get("open", 0.0) or 0.0),
+                            "high": float(item.get("high", 0.0) or 0.0),
+                            "low": float(item.get("low", 0.0) or 0.0),
+                            "close": float(item.get("close", 0.0) or 0.0),
+                            "volume": float(item.get("volume", 0) or 0),
+                        }
+                        for item in (raw or [])[-40:]
+                    ]
+                except Exception as exc:
+                    logging.warning("market analysis historical candles fallback: %s", exc)
+                    candles = []
+
+            try:
+                if expiry:
+                    latest_expiry = expiry
+                    option_chain = instrument_cache.get_option_chain_for_expiry(underlying, latest_expiry)
+                else:
+                    segment_map = {"NIFTY": "NFO-OPT", "BANKNIFTY": "NFO-OPT", "SENSEX": "BFO-OPT"}
+                    conn = instrument_cache.get_db_connection()
+                    cursor = conn.cursor()
+                    cursor.execute(
+                        """
+                        SELECT DISTINCT expiry
+                        FROM instruments
+                        WHERE name = ? AND segment = ? AND expiry >= date('now')
+                        ORDER BY expiry ASC
+                        LIMIT 1
+                        """,
+                        (underlying, segment_map[underlying]),
+                    )
+                    row = cursor.fetchone()
+                    conn.close()
+                    if row:
+                        latest_expiry = row["expiry"]
+                        option_chain = instrument_cache.get_option_chain_for_expiry(underlying, latest_expiry)
+            except Exception as exc:
+                logging.warning("market analysis option chain fallback: %s", exc)
+                option_chain = []
+        except Exception as exc:
+            logging.warning("market analysis live quote fallback: %s", exc)
+            spot_price = 0.0
+            gift_nifty = None
+            previous_nifty_close = 0.0
+            candles = []
+            option_chain = []
+
+        payload = coerce_market_analysis_payload(
+            market_name=market_name,
+            spot_price=spot_price,
+            candles=candles,
+            option_chain=option_chain,
+            gift_nifty=gift_nifty,
+            previous_nifty_close=previous_nifty_close,
+        )
+        payload["underlying"] = underlying
+        payload["expiry"] = latest_expiry
+        payload["expiries"] = instrument_cache.get_upcoming_expiries(underlying, 8)
+        payload["live_updated_at"] = datetime.now(common_lib.IST).strftime("%Y-%m-%d %H:%M:%S")
+        payload["refresh_interval_seconds"] = 15
+        return jsonify(payload)
+    except Exception as exc:
+        logging.exception("market analysis endpoint error")
+        return jsonify({"error": str(exc)}), 500
 
 
 @app.route("/wave-extractor")
@@ -1012,7 +1288,7 @@ def gtt_monitor_check_now():
 def get_status():
     status_list = []
     processed_symbols = set()
-    
+
     # Load global delta config
     global_delta_config = {}
     try:
@@ -1022,7 +1298,7 @@ def get_status():
                 global_delta_config = json.load(f)
     except Exception as e:
         logging.error(f"Error loading global delta config in status: {e}")
-    
+
     # 1. Read status files
     if os.path.exists(STATUS_DIR):
         files = glob.glob(os.path.join(STATUS_DIR, "status_*.json"))
@@ -1030,18 +1306,18 @@ def get_status():
             # executed_orders check is technically redundant if we only glob status_*, but good for safety
             if os.path.basename(file_path).startswith("executed_orders_"):
                 continue
-            
+
             try:
                 with open(file_path, 'r') as f:
                     data = json.load(f)
                     symbol = data.get("symbol")
-                    
+
                     # Skip files without a symbol (not process status files)
                     if not symbol:
                         continue
-                    
+
                     processed_symbols.add(symbol)
-                    
+
                     # Check if process is still running
                     pid = data.get("pid")
                     is_running = False
@@ -1051,7 +1327,7 @@ def get_status():
                             is_running = True
                         except OSError:
                             is_running = False
-                    
+
                     data["is_running"] = is_running
 
                     # Overwrite delta_config with the freshest global config
@@ -1075,7 +1351,7 @@ def get_status():
         instance["duplicate"] = (
             bool(instance.get("is_running")) and instance.get("symbol") in duplicated_symbols
         )
-    
+
     # 2. Check for orphan logs (failed starts)
     if os.path.exists(LOG_DIR):
         log_files = glob.glob(os.path.join(LOG_DIR, "*.log"))
@@ -1093,7 +1369,7 @@ def get_status():
                     "order_stats": {"status": "Failed/Stopped"},
                     "timestamp": datetime.fromtimestamp(os.path.getmtime(log_file), tz=IST).strftime('%Y-%m-%d %H:%M:%S') if os.path.exists(log_file) else "Unknown"
                 })
-    
+
     # Overlay actual Zerodha open-order prices so the UI always shows the
     # true exchange price, even if a wave extractor script's WebSocket hasn't
     # updated yet or the order was modified externally (e.g., Zerodha app).
@@ -1150,7 +1426,7 @@ def get_status():
 @app.route("/api/logs/<symbol>", methods=["GET", "DELETE"])
 def handle_logs(symbol):
     log_file = os.path.join(LOG_DIR, f"{symbol}.log")
-    
+
     if request.method == "DELETE":
         if os.path.exists(log_file):
             try:
@@ -1179,7 +1455,7 @@ INSTRUMENTS_MAP = {}
 
 def get_instrument_lookup(kite):
     """Build and return a cached instrument lookup map using SQLite.
-    
+
     The map is keyed by ``tradingsymbol`` for UI compatibility.
     """
     global INSTRUMENTS_MAP
@@ -1191,7 +1467,7 @@ def get_instrument_lookup(kite):
         # Key by tradingsymbol as expected by the dashboard
         INSTRUMENTS_MAP = instrument_cache.get_all_fut_opt_instruments_by_symbol()
         logging.info(f"Loaded {len(INSTRUMENTS_MAP)} F&O instruments into memory map")
-        
+
     return INSTRUMENTS_MAP
 
 @app.route("/admin/instruments")
@@ -1216,10 +1492,10 @@ def sync_instruments_route():
         kite = get_kite_client()
         if not session.get("access_token"):
             return jsonify({"success": False, "error": "No active session. Please login first."}), 401
-            
+
         logging.info("Manual instrument sync triggered...")
         success = instrument_cache.sync_instruments(kite)
-        
+
         if success:
             # Clear in-memory map to force reload from new DB
             global INSTRUMENTS_MAP
@@ -1227,7 +1503,7 @@ def sync_instruments_route():
             return jsonify({"success": True, "message": "Instruments synced successfully."})
         else:
             return jsonify({"success": False, "error": "Sync failed. Check logs."}), 500
-            
+
     except Exception as e:
         logging.error(f"Error in manual sync: {e}")
         return jsonify({"success": False, "error": str(e)}), 500
@@ -1238,13 +1514,13 @@ def fetch_positions():
     data = request.json
     try:
         kite = get_authenticated_kite_client(data)
-        
+
         # Ensure instruments are loaded
         lookup = get_instrument_lookup(kite)
-        
+
         positions = kite.positions()
         net_positions = positions.get("net", [])
-        
+
         # Process and group positions
         # Structure: { "Underlying": { "Expiry": [ { position_details } ] } }
         grouped_positions = {}
@@ -2044,7 +2320,7 @@ def clear_all_status():
     # Only target status_*.json files
     status_files = glob.glob(os.path.join(STATUS_DIR, "status_*.json"))
     results = []
-    
+
     # 1. Process status files and their logs
     for status_file in status_files:
         try:
@@ -2058,14 +2334,14 @@ def clear_all_status():
                         is_running = True
                     except OSError:
                         is_running = False
-                
+
                 if not is_running:
                     os.remove(status_file)
                     results.append(f"Deleted {os.path.basename(status_file)}")
                 else:
                     # results.append(f"Skipped {os.path.basename(status_file)} (Running)")
                     pass
-                    
+
         except Exception as e:
             results.append(f"Error processing {os.path.basename(status_file)}: {str(e)}")
 
@@ -2085,7 +2361,7 @@ def clear_all_status():
                     results.append(f"Deleted orphan log {os.path.basename(log_file)}")
                 except Exception as e:
                     results.append(f"Error deleting orphan log {os.path.basename(log_file)}: {str(e)}")
-            
+
     return jsonify({"message": "Clear status command processed", "details": results})
 
 @app.route("/api/stop", methods=["POST"])
@@ -2265,7 +2541,7 @@ def _get_restored_kite_token() -> Optional[str]:
 def get_order_history():
     """
     Get today's executed order history.
-    
+
     Returns:
         JSON list of orders sorted by time (newest first).
     """
@@ -2283,7 +2559,7 @@ def get_order_history():
 def get_order_summary():
     """
     Get PE and CE summary statistics for today's orders.
-    
+
     Returns:
         JSON with 'ce_summary' and 'pe_summary' lists containing
         symbol, expiry, buy_count, sell_count, realized_pnl for each.
@@ -2787,7 +3063,7 @@ def survivor_dashboard():
 def get_survivor_order_history():
     """
     Get today's executed order history for Survivor algo only.
-    
+
     Returns:
         JSON list of Survivor orders sorted by time (newest first).
     """
@@ -2846,12 +3122,12 @@ def get_spot_prices():
 def start_survivor_instance():
     """
     Start a survivor algo instance.
-    
-    Expects JSON with: index_type, mode, symbol_initials, distance, 
+
+    Expects JSON with: index_type, mode, symbol_initials, distance,
     order_type, gap, reset_gap, quantity, start_points, request_token
     """
     data = request.json
-    
+
     # Required fields
     index_type = data.get("index_type")  # NIFTY, SENSEX, or STOCK
     mode = data.get("mode")  # sell or buy
@@ -2865,20 +3141,20 @@ def start_survivor_instance():
     request_token = get_token_for_script(data.get("request_token"))
     stock_name = data.get("stock_name")  # Required when index_type is STOCK
     enable_delta_rebalancing = bool(data.get("enable_delta_rebalancing", False))
-    
+
     # Validate required fields
-    if not all([index_type, mode, symbol_initials, distance, order_type, 
+    if not all([index_type, mode, symbol_initials, distance, order_type,
                 gap, reset_gap, quantity, start_points, request_token]):
         return jsonify({"error": "Missing required parameters or not authenticated"}), 400
-    
+
     # Validate index_type
     if index_type not in ["NIFTY", "SENSEX", "STOCK"]:
         return jsonify({"error": "index_type must be NIFTY, SENSEX, or STOCK"}), 400
-    
+
     # Validate stock_name for STOCK type
     if index_type == "STOCK" and not stock_name:
         return jsonify({"error": "stock_name is required when index_type is STOCK"}), 400
-    
+
     # Validate mode
     if mode not in ["sell", "buy"]:
         return jsonify({"error": "mode must be 'sell' or 'buy'"}), 400
@@ -2915,12 +3191,12 @@ def start_survivor_instance():
         else:
             script_name = "place_order_at_stock_with_buy_auto.py"
         exchange = "NFO"
-    
+
     script_path = os.path.join(base_dir, script_name)
-    
+
     # Build exchange string with order type
     exchange_arg = f"{exchange}:{order_type}" if order_type == "MIS" else exchange
-    
+
     # Build command
     if index_type == "STOCK":
         # Stock scripts take stock_name as first arg
@@ -2953,21 +3229,21 @@ def start_survivor_instance():
         ]
         if enable_delta_rebalancing:
             cmd.append("delta_rebalancing")
-    
+
     # Create unique log file name
     timestamp = get_ist_now().strftime("%Y%m%d_%H%M%S")
     label = stock_name if index_type == "STOCK" else index_type
     log_filename = f"survivor_{label}_{symbol_initials}_{timestamp}.log"
     log_path = os.path.join(SURVIVOR_LOG_DIR, log_filename)
-    
+
     # Create status file
     status_filename = f"survivor_{label}_{symbol_initials}_{timestamp}.json"
     status_path = os.path.join(SURVIVOR_STATUS_DIR, status_filename)
-    
+
     try:
         with open(log_path, "w") as log_file:
             process = subprocess.Popen(cmd, stdout=log_file, stderr=subprocess.STDOUT, start_new_session=True)
-        
+
         # Write initial status
         status_data = {
             "index_type": index_type,
@@ -2990,15 +3266,15 @@ def start_survivor_instance():
         # Add stock_name to status for STOCK type
         if index_type == "STOCK":
             status_data["stock_name"] = stock_name
-        
+
         with open(status_path, 'w') as f:
             json.dump(status_data, f, indent=2)
-        
+
         return jsonify({
             "message": f"Started {script_name} for {symbol_initials}",
             "pid": process.pid
         })
-        
+
     except Exception as e:
         logging.error(f"Error starting survivor instance: {e}")
         return jsonify({"error": str(e)}), 500
@@ -3227,16 +3503,16 @@ def stop_survivor_instance():
     data = request.json
     pid = data.get("pid")
     status_file = data.get("status_file")
-    
+
     if not pid:
         return jsonify({"error": "PID required"}), 400
-    
+
     try:
         try:
             os.kill(int(pid), signal.SIGTERM)
         except ProcessLookupError:
             pass  # Process already dead
-        
+
         # Clean up status file and state file
         if status_file:
             status_path = os.path.join(SURVIVOR_STATUS_DIR, status_file)
@@ -3255,26 +3531,26 @@ def stop_survivor_instance():
 def delete_survivor_instance():
     """
     Delete a stopped survivor instance's status file.
-    
+
     This removes the instance from the dashboard.
     Only works for stopped instances.
     """
     data = request.json
     status_file = data.get("status_file")
-    
+
     if not status_file:
         return jsonify({"error": "status_file required"}), 400
-    
+
     try:
         status_path = os.path.join(SURVIVOR_STATUS_DIR, status_file)
-        
+
         if not os.path.exists(status_path):
             return jsonify({"message": "Instance already deleted"})
-        
+
         # Verify instance is stopped before deleting
         with open(status_path, 'r') as f:
             status_data = json.load(f)
-        
+
         pid = status_data.get("pid")
         is_running = False
         if pid:
@@ -3283,17 +3559,17 @@ def delete_survivor_instance():
                 is_running = True
             except (ProcessLookupError, PermissionError):
                 is_running = False
-        
+
         if is_running:
             return jsonify({"error": "Cannot delete a running instance. Stop it first."}), 400
-        
+
         os.remove(status_path)
         # Clean up state file if present
         state_path = os.path.join(SURVIVOR_STATUS_DIR, f"survivor_state_{pid}.json")
         if pid and os.path.exists(state_path):
             os.remove(state_path)
         return jsonify({"message": f"Deleted instance {status_file}"})
-        
+
     except Exception as e:
         logging.error(f"Error deleting survivor instance: {e}")
         return jsonify({"error": str(e)}), 500
@@ -3369,7 +3645,7 @@ def delete_all_stopped_survivor_instances():
 def get_survivor_logs(filename):
     """Get logs for a survivor instance."""
     log_path = os.path.join(SURVIVOR_LOG_DIR, filename)
-    
+
     if os.path.exists(log_path):
         try:
             with open(log_path, 'r') as f:
@@ -3394,7 +3670,7 @@ def positions_dashboard():
 def get_nifty_positions():
     """
     Get overall NIFTY positions with delta and margin.
-    
+
     Expects JSON with optional request_token.
     Returns position summary including puts/calls sold, delta, margin.
     """
@@ -3431,7 +3707,7 @@ def get_nifty_positions():
 def get_nifty_next_expiry_positions():
     """
     Get NIFTY positions filtered to next expiry only.
-    
+
     Expects JSON with optional request_token.
     Returns position summary for next expiry.
     """
@@ -3468,11 +3744,11 @@ def get_nifty_next_expiry_positions():
 def get_nifty_custom_days_positions():
     """
     Get NIFTY positions filtered by trading days.
-    
+
     Expects JSON with:
         - request_token: optional, uses session if available
         - days: int, number of trading days to include
-    
+
     Returns position summary for positions expiring within specified days.
     """
     data = request.json or {}
@@ -3827,18 +4103,18 @@ def tradebook_analysis():
             return "No selected file", 400
         if file:
             from tradebook_analyzer import parse_tradebook_csv, calculate_pnl_and_margin
-            
+
             with tempfile.NamedTemporaryFile(delete=False, suffix=".csv") as tmp:
                 file.save(tmp.name)
                 tmp_path = tmp.name
-            
+
             try:
                 trades = parse_tradebook_csv(tmp_path)
                 analysis = calculate_pnl_and_margin(trades)
             finally:
                 if os.path.exists(tmp_path):
                     os.remove(tmp_path)
-                    
+
     return render_template("tradebook_analysis.html", analysis=analysis)
 
 

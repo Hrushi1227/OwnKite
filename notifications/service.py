@@ -13,8 +13,6 @@ import logging
 from typing import Any, Optional
 
 from notifications import database
-from notifications import telegram
-from notifications import webpush
 
 logger = logging.getLogger(__name__)
 
@@ -22,47 +20,39 @@ logger = logging.getLogger(__name__)
 # Per-type routing configuration
 # ---------------------------------------------------------------------------
 
+# All outbound notification channels are intentionally disabled. The app may
+# still persist alerts in SQLite and surface them in-app locally, but it will
+# never forward private trading data outside the host machine.
 ROUTING_TABLE: dict[str, list[str]] = {
-    "KITE_LOGIN_CHECK":         ["telegram", "web_push", "in_app"],
-    "COPY_ACCOUNT_ERROR":       ["telegram", "in_app"],
-    "COPY_ORDER_TRIGGERED":     ["telegram", "in_app"],
-    "EARLY_EXIT_REQUIRED":      ["telegram", "web_push", "in_app"],
-    "ORDER_EXECUTED":           ["telegram", "in_app"],
-    "ORDER_CANCELLED":          ["telegram", "in_app"],
-    "IV_SPIKE_DETECTED":        ["telegram", "in_app"],
-    "DAILY_PNL_SUMMARY":        ["telegram", "in_app"],
-    "NIFTY_MARGIN_ALERT":       ["telegram", "in_app"],
-    "NIFTY_DELTA_ALERT":        ["telegram", "in_app"],
-    "NIFTY_ITM_LOSS_ALERT":     ["telegram", "web_push", "in_app"],
-    # Intraday stock paper-trading strategy
-    "INTRADAY_TRADE_TRIGGERED": ["telegram", "web_push", "in_app"],
-    "INTRADAY_TP_HIT":          ["telegram", "web_push", "in_app"],
-    "INTRADAY_SL_HIT":          ["telegram", "web_push", "in_app"],
-    "INTRADAY_EOD_SUMMARY":     ["telegram", "in_app"],
-    # GTT vs position mismatch monitor
-    "GTT_POSITION_EXCESS":      ["telegram", "web_push", "in_app"],
-    "GTT_ORPHANED":             ["telegram", "web_push", "in_app"],
-    # Morning auto-sync
-    "MORNING_SYNC_FIRED":       ["telegram", "in_app"],
-    # CopyTrade WebSocket health
-    "COPYTRADE_WS_DOWN":        ["telegram", "web_push", "in_app"],
-    "COPYTRADE_WS_RECOVERED":   ["telegram", "in_app"],
-    # Duplicate orders from multiple algos on the same symbol within 2%
-    "DUPLICATE_ORDER_ALERT":    ["telegram", "web_push", "in_app"],
-    # EOD GTT cleanup sweep (3:31 PM safety net)
-    "EOD_GTT_CLEANUP":          ["telegram", "in_app"],
-    # CopyTrade account available margin below 10% of total (used + available)
-    "COPY_MARGIN_LOW":          ["telegram", "web_push", "in_app"],
-    # Position Guard: symbol carrying unreviewed long ("BUY") exposure across
-    # existing position + regular orders + GTTs
-    "POSITION_GUARD_ALERT":     ["telegram", "web_push", "in_app"],
-    # Intraday Algo: live scan-triggered options alerts requiring Take/Paper/Ignore
-    "INTRADAY_ALGO_SCAN_TRIGGERED": ["telegram", "web_push", "in_app"],
-    "INTRADAY_ALGO_TRADE_TAKEN":    ["telegram", "in_app"],
-    "INTRADAY_ALGO_STOP_HIT":       ["telegram", "in_app"],
-    "INTRADAY_ALGO_TARGET_HIT":     ["telegram", "in_app"],
-    # NIFTY price enters/exits a swing_levels combined confluence zone
-    "NIFTY_ZONE_ALERT":             ["telegram", "web_push", "in_app"],
+    "KITE_LOGIN_CHECK":         ["in_app"],
+    "COPY_ACCOUNT_ERROR":       ["in_app"],
+    "COPY_ORDER_TRIGGERED":     ["in_app"],
+    "EARLY_EXIT_REQUIRED":      ["in_app"],
+    "ORDER_EXECUTED":           ["in_app"],
+    "ORDER_CANCELLED":          ["in_app"],
+    "IV_SPIKE_DETECTED":        ["in_app"],
+    "DAILY_PNL_SUMMARY":        ["in_app"],
+    "NIFTY_MARGIN_ALERT":       ["in_app"],
+    "NIFTY_DELTA_ALERT":        ["in_app"],
+    "NIFTY_ITM_LOSS_ALERT":     ["in_app"],
+    "INTRADAY_TRADE_TRIGGERED": ["in_app"],
+    "INTRADAY_TP_HIT":          ["in_app"],
+    "INTRADAY_SL_HIT":          ["in_app"],
+    "INTRADAY_EOD_SUMMARY":     ["in_app"],
+    "GTT_POSITION_EXCESS":      ["in_app"],
+    "GTT_ORPHANED":             ["in_app"],
+    "MORNING_SYNC_FIRED":       ["in_app"],
+    "COPYTRADE_WS_DOWN":        ["in_app"],
+    "COPYTRADE_WS_RECOVERED":   ["in_app"],
+    "DUPLICATE_ORDER_ALERT":    ["in_app"],
+    "EOD_GTT_CLEANUP":          ["in_app"],
+    "COPY_MARGIN_LOW":          ["in_app"],
+    "POSITION_GUARD_ALERT":     ["in_app"],
+    "INTRADAY_ALGO_SCAN_TRIGGERED": ["in_app"],
+    "INTRADAY_ALGO_TRADE_TAKEN":    ["in_app"],
+    "INTRADAY_ALGO_STOP_HIT":       ["in_app"],
+    "INTRADAY_ALGO_TARGET_HIT":     ["in_app"],
+    "NIFTY_ZONE_ALERT":             ["in_app"],
 }
 
 SEVERITY_TABLE: dict[str, str] = {
@@ -159,7 +149,12 @@ def dispatch(
     for channel in channels:
         if channel == "in_app":
             continue  # passive — frontend polls /notifications/unread
-        _send_to_channel(channel, notification_type, title, body, severity, notification_id)
+        # Outbound notification channels are disabled in this local-only build.
+        logger.info(
+            "Outbound channel '%s' disabled for notification id=%d; keeping only local in-app record",
+            channel,
+            notification_id,
+        )
 
     database.mark_sent(notification_id)
     return notification_id
@@ -184,13 +179,11 @@ def _send_to_channel(
         notification_id: DB row id for correlation.
     """
     try:
-        if channel == "telegram":
-            message_text = telegram.format_notification(notification_type, title, body, severity)
-            telegram.send_message(message_text)
-        elif channel == "web_push":
-            webpush.push_to_all(title, body, notification_id)
-        else:
-            logger.warning("Unknown notification channel '%s' — skipping", channel)
+        logger.info(
+            "Notification channel '%s' is disabled in local-only mode for id=%d; no outbound data sent",
+            channel,
+            notification_id,
+        )
     except Exception as exc:
         logger.error(
             "Notification channel '%s' raised unexpectedly for id=%d: %s",

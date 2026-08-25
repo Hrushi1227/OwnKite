@@ -37,46 +37,18 @@ def _load_telegram_config() -> tuple[str, str]:
 
 
 def send_message(text: str, parse_mode: str = "Markdown") -> bool:
-    """Send a message to the configured Telegram chat.
+    """Disable Telegram outbound delivery.
 
-    Gracefully skips if credentials are not configured and never raises — a
-    Telegram failure must never break the notification dispatch flow.
-
-    Args:
-        text: Message text. Supports Markdown formatting by default.
-        parse_mode: Telegram parse mode ('Markdown' or 'HTML').
-
-    Returns:
-        True if the message was delivered successfully, False otherwise.
+    Telegram support has been intentionally turned off. The app still records
+    notification content in SQLite and may show it in-app, but it never sends a
+    payload to Telegram nor exposes the message body to the Telegram Bot API.
     """
-    bot_token, chat_id = _load_telegram_config()
-    if not bot_token or not chat_id:
-        logger.warning("Telegram not configured (missing telegram_bot_token / telegram_chat_id) — skipping send")
-        return False
-
-    url = _TELEGRAM_API_URL.format(token=bot_token)
-    payload = {
-        "chat_id": chat_id,
-        "text": text,
-        "parse_mode": parse_mode,
-    }
-
-    try:
-        response = requests.post(url, json=payload, timeout=_REQUEST_TIMEOUT_SECONDS)
-    except requests.RequestException as exc:
-        logger.error("Telegram send_message network error: %s", exc)
-        return False
-
-    if response.status_code != 200:
-        logger.error(
-            "Telegram API returned HTTP %d: %s",
-            response.status_code,
-            response.text[:200],
-        )
-        return False
-
-    logger.debug("Telegram message sent successfully to chat_id=%s", chat_id)
-    return True
+    logger.warning(
+        "Telegram notifications are disabled. Outbound payload was blocked; no data was sent to Telegram. "
+        "Message preview: %s",
+        text[:250],
+    )
+    return False
 
 
 def format_alert(title: str, body: str, severity: str) -> str:

@@ -11,8 +11,8 @@
     align-items: center;
     justify-content: space-between;
     padding: 0 16px;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
   }
   #app-global-header .header-left {
     display: flex;
@@ -42,14 +42,14 @@
     white-space: nowrap;
   }
   #app-header-session-badge.connected {
-    background: rgba(72,187,120,0.15);
+    background: rgba(72, 187, 120, 0.15);
     color: #48bb78;
-    border: 1px solid rgba(72,187,120,0.3);
+    border: 1px solid rgba(72, 187, 120, 0.3);
   }
   #app-header-session-badge.disconnected {
-    background: rgba(252,129,129,0.15);
+    background: rgba(252, 129, 129, 0.15);
     color: #fc8181;
-    border: 1px solid rgba(252,129,129,0.3);
+    border: 1px solid rgba(252, 129, 129, 0.3);
   }
   #app-header-connect-btn {
     display: none;
@@ -102,7 +102,7 @@
     background: #1a1f2e;
     border: 1px solid #2d3748;
     border-radius: 10px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     z-index: 2000;
     overflow: hidden;
   }
@@ -126,7 +126,9 @@
     line-height: 1;
     padding: 2px 4px;
   }
-  #app-header-notif-panel .notif-panel-close:hover { color: #e2e8f0; }
+  #app-header-notif-panel .notif-panel-close:hover {
+    color: #e2e8f0;
+  }
   #app-header-notif-panel .notif-list {
     max-height: 320px;
     overflow-y: auto;
@@ -138,16 +140,27 @@
     gap: 10px;
     align-items: flex-start;
   }
-  #app-header-notif-panel .notif-item:last-child { border-bottom: none; }
+  #app-header-notif-panel .notif-item:last-child {
+    border-bottom: none;
+  }
   #app-header-notif-panel .notif-icon {
     font-size: 14px;
     margin-top: 2px;
     flex-shrink: 0;
   }
-  #app-header-notif-panel .notif-icon.error   { color: #fc8181; }
-  #app-header-notif-panel .notif-icon.warning { color: #f6ad55; }
-  #app-header-notif-panel .notif-icon.info    { color: #63b3ed; }
-  #app-header-notif-panel .notif-body { flex: 1; min-width: 0; }
+  #app-header-notif-panel .notif-icon.error {
+    color: #fc8181;
+  }
+  #app-header-notif-panel .notif-icon.warning {
+    color: #f6ad55;
+  }
+  #app-header-notif-panel .notif-icon.info {
+    color: #63b3ed;
+  }
+  #app-header-notif-panel .notif-body {
+    flex: 1;
+    min-width: 0;
+  }
   #app-header-notif-panel .notif-title {
     font-size: 12px;
     font-weight: 600;
@@ -197,27 +210,36 @@
     white-space: nowrap;
     transition: opacity 0.12s;
   }
-  #app-header-notif-panel .notif-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  #app-header-notif-panel .notif-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
   #app-header-notif-panel .notif-btn-complete {
-    background: rgba(72,187,120,0.12);
+    background: rgba(72, 187, 120, 0.12);
     color: #48bb78;
-    border-color: rgba(72,187,120,0.3);
+    border-color: rgba(72, 187, 120, 0.3);
   }
-  #app-header-notif-panel .notif-btn-complete:hover:not(:disabled) { background: rgba(72,187,120,0.22); }
+  #app-header-notif-panel .notif-btn-complete:hover:not(:disabled) {
+    background: rgba(72, 187, 120, 0.22);
+  }
   #app-header-notif-panel .notif-btn-ignore {
-    background: rgba(113,128,150,0.12);
+    background: rgba(113, 128, 150, 0.12);
     color: #718096;
-    border-color: rgba(113,128,150,0.3);
+    border-color: rgba(113, 128, 150, 0.3);
   }
-  #app-header-notif-panel .notif-btn-ignore:hover:not(:disabled) { background: rgba(113,128,150,0.22); }
+  #app-header-notif-panel .notif-btn-ignore:hover:not(:disabled) {
+    background: rgba(113, 128, 150, 0.22);
+  }
   #app-header-notif-panel .notif-btn-open {
-    background: rgba(246,173,85,0.12);
+    background: rgba(246, 173, 85, 0.12);
     color: #f6ad55;
-    border-color: rgba(246,173,85,0.3);
+    border-color: rgba(246, 173, 85, 0.3);
     text-decoration: none;
     display: inline-block;
   }
-  #app-header-notif-panel .notif-btn-open:hover { background: rgba(246,173,85,0.22); }
+  #app-header-notif-panel .notif-btn-open:hover {
+    background: rgba(246, 173, 85, 0.22);
+  }
   #app-header-notif-view-all {
     font-size: 11px;
     font-weight: 600;
@@ -225,7 +247,9 @@
     text-decoration: none;
     display: inline-block;
   }
-  #app-header-notif-view-all:hover { color: #90cdf4; }
+  #app-header-notif-view-all:hover {
+    color: #90cdf4;
+  }
 
   /* Actions dropdown */
   #app-header-actions-btn {
@@ -254,7 +278,7 @@
     background: #1a1f2e;
     border: 1px solid #2d3748;
     border-radius: 10px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     z-index: 2000;
     overflow: hidden;
     padding: 6px 0;
@@ -301,7 +325,7 @@
     color: #fc8181;
   }
   .actions-item.danger:hover {
-    background: rgba(252,129,129,0.1);
+    background: rgba(252, 129, 129, 0.1);
     color: #fc8181;
   }
 
@@ -338,7 +362,7 @@
     background: #1a1f2e;
     border: 1px solid #2d3748;
     border-radius: 10px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     z-index: 2000;
     overflow: hidden;
     padding: 6px 0;
@@ -362,30 +386,73 @@
     Trading System
   </a>
   <div class="header-right">
-    <span id="app-header-mode-badge" style="display:none; font-size:11px; font-weight:700; padding:3px 10px; border-radius:12px; white-space:nowrap;"></span>
+    <span
+      id="app-header-mode-badge"
+      style="
+        display: none;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 3px 10px;
+        border-radius: 12px;
+        white-space: nowrap;
+      "
+    ></span>
     <span id="app-header-session-badge">⏳ Checking...</span>
-    
-    <div id="app-header-modules-btn" title="Switch Module" onclick="appHeaderToggleModulesPanel()">
+
+    <div
+      id="app-header-modules-btn"
+      title="Switch Module"
+      onclick="appHeaderToggleModulesPanel()"
+    >
       <i class="fas fa-th"></i>
       <span class="module-label">Modules</span>
       <div id="app-header-modules-panel">
         <div class="actions-section-header">Monitoring</div>
-        <a href="/positions" class="actions-item"><i class="fas fa-chart-line"></i> NIFTY Positions</a>
-        <a href="/sensex_positions" class="actions-item"><i class="fas fa-chart-bar"></i> SENSEX Positions</a>
-        <a href="/api-monitor" class="actions-item"><i class="fas fa-search"></i> API Monitor</a>
-        <a href="/duplicate-orders" class="actions-item"><i class="fas fa-exclamation-triangle"></i> Duplicate Orders</a>
-        <a href="/position-guard" class="actions-item"><i class="fas fa-shield-halved"></i> Position Guard</a>
+        <a href="/positions" class="actions-item"
+          ><i class="fas fa-chart-line"></i> NIFTY Positions</a
+        >
+        <a href="/sensex_positions" class="actions-item"
+          ><i class="fas fa-chart-bar"></i> SENSEX Positions</a
+        >
+        <a href="/api-monitor" class="actions-item"
+          ><i class="fas fa-search"></i> API Monitor</a
+        >
+        <a href="/duplicate-orders" class="actions-item"
+          ><i class="fas fa-exclamation-triangle"></i> Duplicate Orders</a
+        >
+        <a href="/position-guard" class="actions-item"
+          ><i class="fas fa-shield-halved"></i> Position Guard</a
+        >
         <div class="actions-divider"></div>
         <div class="actions-section-header">Strategies</div>
-        <a href="/wave-extractor" class="actions-item"><i class="fas fa-wave-square"></i> Wave Extractor</a>
-        <a href="/survivor" class="actions-item"><i class="fas fa-crosshairs"></i> Survivor</a>
-        <a href="/expiry_trade" class="actions-item"><i class="fas fa-calendar-check"></i> Expiry Trade</a>
-        <a href="/covered_calls/" class="actions-item"><i class="fas fa-umbrella"></i> Covered Calls</a>
+        <a href="/wave-extractor" class="actions-item"
+          ><i class="fas fa-wave-square"></i> Wave Extractor</a
+        >
+        <a href="/survivor" class="actions-item"
+          ><i class="fas fa-crosshairs"></i> Survivor</a
+        >
+        <a href="/expiry_trade" class="actions-item"
+          ><i class="fas fa-calendar-check"></i> Expiry Trade</a
+        >
+        <a href="/covered_calls/" class="actions-item"
+          ><i class="fas fa-umbrella"></i> Covered Calls</a
+        >
+        <div class="actions-divider"></div>
+        <div class="actions-section-header">Analysis</div>
+        <a href="/market-analysis" class="actions-item"
+          ><i class="fas fa-chart-area"></i> Market Analysis</a
+        >
       </div>
     </div>
 
-    <button id="app-header-connect-btn" onclick="appHeaderConnectKite()">Connect Kite</button>
-    <div id="app-header-actions-btn" title="Quick Actions" onclick="appHeaderToggleActionsPanel()">
+    <button id="app-header-connect-btn" onclick="appHeaderConnectKite()">
+      Connect Kite
+    </button>
+    <div
+      id="app-header-actions-btn"
+      title="Quick Actions"
+      onclick="appHeaderToggleActionsPanel()"
+    >
       <i id="app-header-actions-icon" class="fas fa-bolt"></i>
       <div id="app-header-actions-panel">
         <div class="actions-section-header">Instruments</div>
@@ -402,20 +469,33 @@
         </div>
       </div>
     </div>
-    <div id="app-header-bell-wrapper" title="Notifications" onclick="appHeaderToggleNotifPanel()">
+    <div
+      id="app-header-bell-wrapper"
+      title="Notifications"
+      onclick="appHeaderToggleNotifPanel()"
+    >
       <i class="fas fa-bell"></i>
       <span id="app-header-notif-badge"></span>
       <!-- Notification dropdown panel -->
       <div id="app-header-notif-panel">
         <div class="notif-panel-header">
           <span>Notifications</span>
-          <span class="notif-panel-close" onclick="appHeaderCloseNotifPanel(event)">✕</span>
+          <span
+            class="notif-panel-close"
+            onclick="appHeaderCloseNotifPanel(event)"
+            >✕</span
+          >
         </div>
         <div class="notif-list" id="app-header-notif-list">
           <div class="notif-empty">Loading...</div>
         </div>
         <div class="notif-panel-footer">
-          <a id="app-header-notif-view-all" href="/notifications/page" onclick="event.stopPropagation()">View all notifications →</a>
+          <a
+            id="app-header-notif-view-all"
+            href="/notifications/page"
+            onclick="event.stopPropagation()"
+            >View all notifications →</a
+          >
         </div>
       </div>
     </div>
@@ -423,275 +503,379 @@
 </header>
 
 <script>
-(function() {
-  var HEADER_ORDER_TYPES = new Set(['ORDER_EXECUTED', 'ORDER_CANCELLED']);
+  (function () {
+    var HEADER_ORDER_TYPES = new Set(["ORDER_EXECUTED", "ORDER_CANCELLED"]);
 
-  function updateAppHeaderSession() {
-    fetch('/api/session_status')
-      .then(function(r) { return r.json(); })
-      .then(function(data) {
-        var badge = document.getElementById('app-header-session-badge');
-        var btn = document.getElementById('app-header-connect-btn');
-        if (!badge) return;
-        if (data.authenticated) {
-          badge.textContent = '🟢 Connected';
-          badge.className = 'connected';
-          btn.style.display = 'none';
-        } else {
-          badge.textContent = '⚠ Disconnected';
-          badge.className = 'disconnected';
-          btn.style.display = 'inline-block';
-        }
-      })
-      .catch(function() {
-        var badge = document.getElementById('app-header-session-badge');
-        if (badge) { badge.textContent = '? Unknown'; badge.className = ''; }
-      });
-  }
-
-  function updateAppHeaderNotifs() {
-    fetch('/notifications/active')
-      .then(function(r) { return r.json(); })
-      .then(function(data) {
-        var badge = document.getElementById('app-header-notif-badge');
-        if (!badge) return;
-        var count = (data.notifications || []).filter(function(n) { return !HEADER_ORDER_TYPES.has(n.type); }).length;
-        if (count > 0) {
-          badge.textContent = count > 99 ? '99+' : count;
-          badge.style.display = 'block';
-        } else {
-          badge.style.display = 'none';
-        }
-      })
-      .catch(function() {});
-  }
-
-  window.appHeaderConnectKite = function() {
-    fetch('/api/get_login_url')
-      .then(function(r) { return r.json(); })
-      .then(function(data) {
-        if (!data.login_url) return;
-        var left = Math.round((screen.width - 520) / 2);
-        var top = Math.round((screen.height - 680) / 2);
-        window.open(
-          data.login_url,
-          'kite_login_popup',
-          'width=520,height=680,left=' + left + ',top=' + top
-        );
-        window.addEventListener('message', function handler(evt) {
-          if (evt.data && evt.data.type === 'ZERODHA_TOKEN' && evt.data.token) {
-            window.removeEventListener('message', handler);
-            fetch('/api/establish_session', {
-              method: 'POST',
-              headers: {'Content-Type': 'application/json'},
-              body: JSON.stringify({request_token: evt.data.token})
-            }).then(function() {
-              updateAppHeaderSession();
-            }).catch(function() {
-              updateAppHeaderSession();
-            });
+    function updateAppHeaderSession() {
+      fetch("/api/session_status")
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (data) {
+          var badge = document.getElementById("app-header-session-badge");
+          var btn = document.getElementById("app-header-connect-btn");
+          if (!badge) return;
+          if (data.authenticated) {
+            badge.textContent = "🟢 Connected";
+            badge.className = "connected";
+            btn.style.display = "none";
+          } else {
+            badge.textContent = "⚠ Disconnected";
+            badge.className = "disconnected";
+            btn.style.display = "inline-block";
+          }
+        })
+        .catch(function () {
+          var badge = document.getElementById("app-header-session-badge");
+          if (badge) {
+            badge.textContent = "? Unknown";
+            badge.className = "";
           }
         });
-      })
-      .catch(function() { alert('Could not get Kite login URL. Please try again.'); });
-  };
-
-  // --- Notification panel ---
-
-  function _severityIcon(severity) {
-    if (severity === 'error')   return '<span class="notif-icon error"><i class="fas fa-times-circle"></i></span>';
-    if (severity === 'warning') return '<span class="notif-icon warning"><i class="fas fa-exclamation-triangle"></i></span>';
-    return '<span class="notif-icon info"><i class="fas fa-info-circle"></i></span>';
-  }
-
-  function _relativeTime(isoStr) {
-    if (!isoStr) return '';
-    var diff = Math.floor((Date.now() - new Date(isoStr).getTime()) / 1000);
-    if (diff < 60)   return diff + 's ago';
-    if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
-    if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
-    return Math.floor(diff / 86400) + 'd ago';
-  }
-
-  function _renderNotifList(notifications) {
-    var list = document.getElementById('app-header-notif-list');
-    if (!list) return;
-    if (!notifications || notifications.length === 0) {
-      list.innerHTML = '<div class="notif-empty">No active notifications</div>';
-      return;
     }
-    list.innerHTML = notifications.map(function(n) {
-      return '<div class="notif-item" id="bell-notif-' + n.id + '">' +
-        _severityIcon(n.severity) +
-        '<div class="notif-body">' +
-          '<div class="notif-title">' + (n.title || '') + '</div>' +
-          '<div class="notif-text">' + (n.body || '') + '</div>' +
-          '<div class="notif-item-actions">' +
-            '<button class="notif-btn notif-btn-complete" onclick="appHeaderNotifAction(' + n.id + ',\'completed\',event)">Complete</button>' +
-            '<button class="notif-btn notif-btn-ignore"   onclick="appHeaderNotifAction(' + n.id + ',\'ignored\',event)">Ignore</button>' +
-            (n.metadata && n.metadata.action_url
-              ? '<a class="notif-btn notif-btn-open" href="' + n.metadata.action_url + '" onclick="event.stopPropagation()">' + (n.metadata.action_label || 'Open') + ' ↗</a>'
-              : '') +
-          '</div>' +
-        '</div>' +
-        '<div class="notif-time">' + _relativeTime(n.created_at) + '</div>' +
-      '</div>';
-    }).join('');
-  }
 
-  window.appHeaderToggleNotifPanel = function() {
-    var panel = document.getElementById('app-header-notif-panel');
-    if (!panel) return;
-    var isOpen = panel.classList.contains('open');
-    if (isOpen) {
-      panel.classList.remove('open');
-    } else {
-      panel.classList.add('open');
-      fetch('/notifications/active')
-        .then(function(r) { return r.json(); })
-        .then(function(data) { _renderNotifList((data.notifications || []).filter(function(n) { return !HEADER_ORDER_TYPES.has(n.type); })); })
-        .catch(function() {
-          var list = document.getElementById('app-header-notif-list');
-          if (list) list.innerHTML = '<div class="notif-empty">Could not load notifications</div>';
-        });
+    function updateAppHeaderNotifs() {
+      fetch("/notifications/active")
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (data) {
+          var badge = document.getElementById("app-header-notif-badge");
+          if (!badge) return;
+          var count = (data.notifications || []).filter(function (n) {
+            return !HEADER_ORDER_TYPES.has(n.type);
+          }).length;
+          if (count > 0) {
+            badge.textContent = count > 99 ? "99+" : count;
+            badge.style.display = "block";
+          } else {
+            badge.style.display = "none";
+          }
+        })
+        .catch(function () {});
     }
-  };
 
-  window.appHeaderCloseNotifPanel = function(evt) {
-    evt.stopPropagation();
-    var panel = document.getElementById('app-header-notif-panel');
-    if (panel) panel.classList.remove('open');
-  };
-
-  window.appHeaderNotifAction = function(notifId, newStatus, evt) {
-    if (evt) evt.stopPropagation();
-    var item = document.getElementById('bell-notif-' + notifId);
-    var buttons = item ? item.querySelectorAll('.notif-btn') : [];
-    buttons.forEach(function(b) { b.disabled = true; });
-    fetch('/notifications/update-status', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({id: notifId, status: newStatus})
-    }).then(function(r) { return r.json(); })
-      .then(function(data) {
-        if (!data.ok) { buttons.forEach(function(b) { b.disabled = false; }); return; }
-        if (item) { item.style.transition = 'opacity 0.25s'; item.style.opacity = '0'; }
-        setTimeout(function() {
-          if (item && item.parentNode) { item.parentNode.removeChild(item); }
-          var list = document.getElementById('app-header-notif-list');
-          var badge = document.getElementById('app-header-notif-badge');
-          if (list && !list.querySelector('.notif-item')) {
-            list.innerHTML = '<div class="notif-empty">No active notifications</div>';
-            if (badge) badge.style.display = 'none';
-          } else if (badge) {
-            var remaining = list ? list.querySelectorAll('.notif-item').length : 0;
-            if (remaining > 0) {
-              badge.textContent = remaining > 99 ? '99+' : remaining;
-            } else {
-              badge.style.display = 'none';
+    window.appHeaderConnectKite = function () {
+      fetch("/api/get_login_url")
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (data) {
+          if (!data.login_url) return;
+          var left = Math.round((screen.width - 520) / 2);
+          var top = Math.round((screen.height - 680) / 2);
+          window.open(
+            data.login_url,
+            "kite_login_popup",
+            "width=520,height=680,left=" + left + ",top=" + top,
+          );
+          window.addEventListener("message", function handler(evt) {
+            if (
+              evt.data &&
+              evt.data.type === "ZERODHA_TOKEN" &&
+              evt.data.token
+            ) {
+              window.removeEventListener("message", handler);
+              fetch("/api/establish_session", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ request_token: evt.data.token }),
+              })
+                .then(function () {
+                  updateAppHeaderSession();
+                })
+                .catch(function () {
+                  updateAppHeaderSession();
+                });
             }
-          }
-        }, 260);
-      })
-      .catch(function() { buttons.forEach(function(b) { b.disabled = false; }); });
-  };
+          });
+        })
+        .catch(function () {
+          alert("Could not get Kite login URL. Please try again.");
+        });
+    };
 
-  // Close panels when clicking outside
-  document.addEventListener('click', function(evt) {
-    var bell = document.getElementById('app-header-bell-wrapper');
-    var notifPanel = document.getElementById('app-header-notif-panel');
-    if (notifPanel && notifPanel.classList.contains('open') && bell && !bell.contains(evt.target)) {
-      notifPanel.classList.remove('open');
+    // --- Notification panel ---
+
+    function _severityIcon(severity) {
+      if (severity === "error")
+        return '<span class="notif-icon error"><i class="fas fa-times-circle"></i></span>';
+      if (severity === "warning")
+        return '<span class="notif-icon warning"><i class="fas fa-exclamation-triangle"></i></span>';
+      return '<span class="notif-icon info"><i class="fas fa-info-circle"></i></span>';
     }
-    var actionsBtn = document.getElementById('app-header-actions-btn');
-    var actionsPanel = document.getElementById('app-header-actions-panel');
-    if (actionsPanel && actionsPanel.classList.contains('open') && actionsBtn && !actionsBtn.contains(evt.target)) {
-      actionsPanel.classList.remove('open');
+
+    function _relativeTime(isoStr) {
+      if (!isoStr) return "";
+      var diff = Math.floor((Date.now() - new Date(isoStr).getTime()) / 1000);
+      if (diff < 60) return diff + "s ago";
+      if (diff < 3600) return Math.floor(diff / 60) + "m ago";
+      if (diff < 86400) return Math.floor(diff / 3600) + "h ago";
+      return Math.floor(diff / 86400) + "d ago";
     }
-    var modulesBtn = document.getElementById('app-header-modules-btn');
-    var modulesPanel = document.getElementById('app-header-modules-panel');
-    if (modulesPanel && modulesPanel.classList.contains('open') && modulesBtn && !modulesBtn.contains(evt.target)) {
-      modulesPanel.classList.remove('open');
+
+    function _renderNotifList(notifications) {
+      var list = document.getElementById("app-header-notif-list");
+      if (!list) return;
+      if (!notifications || notifications.length === 0) {
+        list.innerHTML =
+          '<div class="notif-empty">No active notifications</div>';
+        return;
+      }
+      list.innerHTML = notifications
+        .map(function (n) {
+          return (
+            '<div class="notif-item" id="bell-notif-' +
+            n.id +
+            '">' +
+            _severityIcon(n.severity) +
+            '<div class="notif-body">' +
+            '<div class="notif-title">' +
+            (n.title || "") +
+            "</div>" +
+            '<div class="notif-text">' +
+            (n.body || "") +
+            "</div>" +
+            '<div class="notif-item-actions">' +
+            '<button class="notif-btn notif-btn-complete" onclick="appHeaderNotifAction(' +
+            n.id +
+            ",'completed',event)\">Complete</button>" +
+            '<button class="notif-btn notif-btn-ignore"   onclick="appHeaderNotifAction(' +
+            n.id +
+            ",'ignored',event)\">Ignore</button>" +
+            (n.metadata && n.metadata.action_url
+              ? '<a class="notif-btn notif-btn-open" href="' +
+                n.metadata.action_url +
+                '" onclick="event.stopPropagation()">' +
+                (n.metadata.action_label || "Open") +
+                " ↗</a>"
+              : "") +
+            "</div>" +
+            "</div>" +
+            '<div class="notif-time">' +
+            _relativeTime(n.created_at) +
+            "</div>" +
+            "</div>"
+          );
+        })
+        .join("");
     }
-  });
 
-  window.appHeaderToggleModulesPanel = function() {
-    var panel = document.getElementById('app-header-modules-panel');
-    if (!panel) return;
-    panel.classList.toggle('open');
-  };
+    window.appHeaderToggleNotifPanel = function () {
+      var panel = document.getElementById("app-header-notif-panel");
+      if (!panel) return;
+      var isOpen = panel.classList.contains("open");
+      if (isOpen) {
+        panel.classList.remove("open");
+      } else {
+        panel.classList.add("open");
+        fetch("/notifications/active")
+          .then(function (r) {
+            return r.json();
+          })
+          .then(function (data) {
+            _renderNotifList(
+              (data.notifications || []).filter(function (n) {
+                return !HEADER_ORDER_TYPES.has(n.type);
+              }),
+            );
+          })
+          .catch(function () {
+            var list = document.getElementById("app-header-notif-list");
+            if (list)
+              list.innerHTML =
+                '<div class="notif-empty">Could not load notifications</div>';
+          });
+      }
+    };
 
-  window.appHeaderToggleActionsPanel = function() {
-    var panel = document.getElementById('app-header-actions-panel');
-    if (!panel) return;
-    panel.classList.toggle('open');
-  };
+    window.appHeaderCloseNotifPanel = function (evt) {
+      evt.stopPropagation();
+      var panel = document.getElementById("app-header-notif-panel");
+      if (panel) panel.classList.remove("open");
+    };
 
-  window.appHeaderSyncInstruments = function(evt) {
-    evt.stopPropagation();
-    var panel = document.getElementById('app-header-actions-panel');
-    if (panel) panel.classList.remove('open');
-    var icon = document.getElementById('app-header-actions-icon');
-    if (icon) { icon.className = 'fas fa-spinner fa-spin'; }
-    fetch('/api/sync_instruments', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'}
-    }).then(function(r) { return r.json(); })
-      .then(function(data) {
-        if (icon) { icon.className = 'fas fa-check'; }
-        setTimeout(function() {
-          if (icon) { icon.className = 'fas fa-bolt'; }
-        }, 3000);
-        if (!data.success) {
-          alert('Sync error: ' + (data.error || 'Unknown error'));
-        }
-      })
-      .catch(function(err) {
-        if (icon) { icon.className = 'fas fa-bolt'; }
-        alert('Connection error during sync.');
+    window.appHeaderNotifAction = function (notifId, newStatus, evt) {
+      if (evt) evt.stopPropagation();
+      var item = document.getElementById("bell-notif-" + notifId);
+      var buttons = item ? item.querySelectorAll(".notif-btn") : [];
+      buttons.forEach(function (b) {
+        b.disabled = true;
       });
-  };
-
-  window.appHeaderDebugInstruments = function(evt) {
-    evt.stopPropagation();
-    var panel = document.getElementById('app-header-actions-panel');
-    if (panel) panel.classList.remove('open');
-    window.open('/admin/instruments', '_blank');
-  };
-
-  window.appHeaderLogout = function(evt) {
-    evt.stopPropagation();
-    window.location.href = '/app_logout';
-  };
-
-  function updateAppHeaderTradingMode() {
-    fetch('/api/trading_mode')
-      .then(function(r) { return r.ok ? r.json() : null; })
-      .then(function(data) {
-        var badge = document.getElementById('app-header-mode-badge');
-        if (!badge || !data) return;
-        if (data.live_trading) {
-          badge.textContent = '🔴 LIVE';
-          badge.style.background = 'rgba(252,129,129,0.15)';
-          badge.style.color = '#fc8181';
-          badge.style.border = '1px solid rgba(252,129,129,0.4)';
-          badge.title = 'Live trading is ENABLED — orders are sent to Zerodha with real money.';
-        } else {
-          badge.textContent = '🟡 DRY-RUN';
-          badge.style.background = 'rgba(246,173,85,0.15)';
-          badge.style.color = '#f6ad55';
-          badge.style.border = '1px solid rgba(246,173,85,0.4)';
-          badge.title = 'Dry-run mode — order placement is simulated. Set [safety] live_trading = true in configfile.ini to trade for real.';
-        }
-        badge.style.display = 'inline-block';
+      fetch("/notifications/update-status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: notifId, status: newStatus }),
       })
-      .catch(function() {});
-  }
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (data) {
+          if (!data.ok) {
+            buttons.forEach(function (b) {
+              b.disabled = false;
+            });
+            return;
+          }
+          if (item) {
+            item.style.transition = "opacity 0.25s";
+            item.style.opacity = "0";
+          }
+          setTimeout(function () {
+            if (item && item.parentNode) {
+              item.parentNode.removeChild(item);
+            }
+            var list = document.getElementById("app-header-notif-list");
+            var badge = document.getElementById("app-header-notif-badge");
+            if (list && !list.querySelector(".notif-item")) {
+              list.innerHTML =
+                '<div class="notif-empty">No active notifications</div>';
+              if (badge) badge.style.display = "none";
+            } else if (badge) {
+              var remaining = list
+                ? list.querySelectorAll(".notif-item").length
+                : 0;
+              if (remaining > 0) {
+                badge.textContent = remaining > 99 ? "99+" : remaining;
+              } else {
+                badge.style.display = "none";
+              }
+            }
+          }, 260);
+        })
+        .catch(function () {
+          buttons.forEach(function (b) {
+            b.disabled = false;
+          });
+        });
+    };
 
-  updateAppHeaderSession();
-  updateAppHeaderNotifs();
-  updateAppHeaderTradingMode();
-  setInterval(updateAppHeaderSession, 60000);
-  setInterval(updateAppHeaderNotifs, 30000);
-})();
+    // Close panels when clicking outside
+    document.addEventListener("click", function (evt) {
+      var bell = document.getElementById("app-header-bell-wrapper");
+      var notifPanel = document.getElementById("app-header-notif-panel");
+      if (
+        notifPanel &&
+        notifPanel.classList.contains("open") &&
+        bell &&
+        !bell.contains(evt.target)
+      ) {
+        notifPanel.classList.remove("open");
+      }
+      var actionsBtn = document.getElementById("app-header-actions-btn");
+      var actionsPanel = document.getElementById("app-header-actions-panel");
+      if (
+        actionsPanel &&
+        actionsPanel.classList.contains("open") &&
+        actionsBtn &&
+        !actionsBtn.contains(evt.target)
+      ) {
+        actionsPanel.classList.remove("open");
+      }
+      var modulesBtn = document.getElementById("app-header-modules-btn");
+      var modulesPanel = document.getElementById("app-header-modules-panel");
+      if (
+        modulesPanel &&
+        modulesPanel.classList.contains("open") &&
+        modulesBtn &&
+        !modulesBtn.contains(evt.target)
+      ) {
+        modulesPanel.classList.remove("open");
+      }
+    });
+
+    window.appHeaderToggleModulesPanel = function () {
+      var panel = document.getElementById("app-header-modules-panel");
+      if (!panel) return;
+      panel.classList.toggle("open");
+    };
+
+    window.appHeaderToggleActionsPanel = function () {
+      var panel = document.getElementById("app-header-actions-panel");
+      if (!panel) return;
+      panel.classList.toggle("open");
+    };
+
+    window.appHeaderSyncInstruments = function (evt) {
+      evt.stopPropagation();
+      var panel = document.getElementById("app-header-actions-panel");
+      if (panel) panel.classList.remove("open");
+      var icon = document.getElementById("app-header-actions-icon");
+      if (icon) {
+        icon.className = "fas fa-spinner fa-spin";
+      }
+      fetch("/api/sync_instruments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      })
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (data) {
+          if (icon) {
+            icon.className = "fas fa-check";
+          }
+          setTimeout(function () {
+            if (icon) {
+              icon.className = "fas fa-bolt";
+            }
+          }, 3000);
+          if (!data.success) {
+            alert("Sync error: " + (data.error || "Unknown error"));
+          }
+        })
+        .catch(function (err) {
+          if (icon) {
+            icon.className = "fas fa-bolt";
+          }
+          alert("Connection error during sync.");
+        });
+    };
+
+    window.appHeaderDebugInstruments = function (evt) {
+      evt.stopPropagation();
+      var panel = document.getElementById("app-header-actions-panel");
+      if (panel) panel.classList.remove("open");
+      window.open("/admin/instruments", "_blank");
+    };
+
+    window.appHeaderLogout = function (evt) {
+      evt.stopPropagation();
+      window.location.href = "/app_logout";
+    };
+
+    function updateAppHeaderTradingMode() {
+      fetch("/api/trading_mode")
+        .then(function (r) {
+          return r.ok ? r.json() : null;
+        })
+        .then(function (data) {
+          var badge = document.getElementById("app-header-mode-badge");
+          if (!badge || !data) return;
+          if (data.live_trading) {
+            badge.textContent = "🔴 LIVE";
+            badge.style.background = "rgba(252,129,129,0.15)";
+            badge.style.color = "#fc8181";
+            badge.style.border = "1px solid rgba(252,129,129,0.4)";
+            badge.title =
+              "Live trading is ENABLED — orders are sent to Zerodha with real money.";
+          } else {
+            badge.textContent = "🟡 DRY-RUN";
+            badge.style.background = "rgba(246,173,85,0.15)";
+            badge.style.color = "#f6ad55";
+            badge.style.border = "1px solid rgba(246,173,85,0.4)";
+            badge.title =
+              "Dry-run mode — order placement is simulated. Set [safety] live_trading = true in configfile.ini to trade for real.";
+          }
+          badge.style.display = "inline-block";
+        })
+        .catch(function () {});
+    }
+
+    updateAppHeaderSession();
+    updateAppHeaderNotifs();
+    updateAppHeaderTradingMode();
+    setInterval(updateAppHeaderSession, 60000);
+    setInterval(updateAppHeaderNotifs, 30000);
+  })();
 </script>

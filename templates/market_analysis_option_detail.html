@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Option Detail</title>
+    <style>
+      body {
+        font-family: "Segoe UI", sans-serif;
+        background: #0f172a;
+        color: #e2e8f0;
+        margin: 0;
+      }
+      .wrap {
+        max-width: 1200px;
+        margin: 24px auto;
+        padding: 0 16px 40px;
+      }
+      .card {
+        background: #111827;
+        border: 1px solid #334155;
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+      }
+      .stat {
+        background: #0b1220;
+        border: 1px solid #334155;
+        border-radius: 10px;
+        padding: 12px;
+      }
+      .label {
+        font-size: 12px;
+        color: #94a3b8;
+      }
+      .value {
+        font-size: 18px;
+        font-weight: 700;
+        margin-top: 6px;
+      }
+      .chart-box {
+        width: 100%;
+        height: 300px;
+        background: linear-gradient(180deg, #0b1220 0%, #111827 100%);
+        border: 1px solid #334155;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #94a3b8;
+      }
+      .status-chip {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 6px 10px;
+        background: #1e293b;
+        border: 1px solid #475569;
+        margin-right: 8px;
+        margin-bottom: 8px;
+      }
+      a {
+        color: #7dd3fc;
+      }
+    </style>
+  </head>
+  <body>
+    {% include '_header_partial.html' %}
+    <div class="wrap">
+      <div class="card">
+        <div class="header">
+          <div>
+            <h2 id="title">Loading...</h2>
+            <div id="spot-summary">--</div>
+          </div>
+          <a href="/market-analysis">Back to dashboard</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Main chart</h3>
+        <div class="chart-box" id="chart-box">
+          Candlestick chart placeholder
+        </div>
+      </div>
+
+      <div class="grid card" style="padding: 16px; display: grid">
+        <div class="stat">
+          <div class="label">Trend</div>
+          <div class="value" id="trend">--</div>
+        </div>
+        <div class="stat">
+          <div class="label">Momentum</div>
+          <div class="value" id="momentum">--</div>
+        </div>
+        <div class="stat">
+          <div class="label">RSI</div>
+          <div class="value" id="rsi">--</div>
+        </div>
+        <div class="stat">
+          <div class="label">ADX</div>
+          <div class="value" id="adx">--</div>
+        </div>
+        <div class="stat">
+          <div class="label">Supertrend</div>
+          <div class="value" id="supertrend">--</div>
+        </div>
+        <div class="stat">
+          <div class="label">Volume</div>
+          <div class="value" id="volume-status">--</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Analysis</h3>
+        <div id="analysis-summary"></div>
+      </div>
+
+      <div class="card">
+        <h3>Option details</h3>
+        <div class="grid">
+          <div class="stat">
+            <div class="label">LTP</div>
+            <div class="value" id="ltp">--</div>
+          </div>
+          <div class="stat">
+            <div class="label">Change</div>
+            <div class="value" id="change">--</div>
+          </div>
+          <div class="stat">
+            <div class="label">Change %</div>
+            <div class="value" id="change-pct">--</div>
+          </div>
+          <div class="stat">
+            <div class="label">Volume</div>
+            <div class="value" id="volume">--</div>
+          </div>
+          <div class="stat">
+            <div class="label">OI</div>
+            <div class="value" id="oi">--</div>
+          </div>
+          <div class="stat">
+            <div class="label">Change in OI</div>
+            <div class="value" id="change-oi">--</div>
+          </div>
+          <div class="stat">
+            <div class="label">Bid</div>
+            <div class="value" id="bid">--</div>
+          </div>
+          <div class="stat">
+            <div class="label">Ask</div>
+            <div class="value" id="ask">--</div>
+          </div>
+          <div class="stat">
+            <div class="label">IV</div>
+            <div class="value" id="iv">--</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const params = new URLSearchParams(window.location.search);
+      const underlying = params.get("underlying") || "NIFTY";
+      const optionType = params.get("option_type") || "CE";
+      const strike = params.get("strike") || "";
+
+      async function loadOptionDetail() {
+        const res = await fetch(
+          `/api/market-analysis/option?underlying=${encodeURIComponent(underlying)}&option_type=${encodeURIComponent(optionType)}&strike=${encodeURIComponent(strike)}`,
+        );
+        const data = await res.json();
+
+        const selected = data.selected_option || {};
+        const option = selected.option || {};
+        document.getElementById("title").textContent =
+          selected.title || `${underlying} ${optionType} ${strike}`;
+        document.getElementById("spot-summary").textContent =
+          `Spot ${data.spot_price ?? "--"} • ${data.market_name ?? underlying}`;
+
+        document.getElementById("trend").textContent = selected.trend || "--";
+        document.getElementById("momentum").textContent =
+          selected.momentum || "--";
+        document.getElementById("rsi").textContent = selected.rsi ?? "--";
+        document.getElementById("adx").textContent = selected.adx ?? "--";
+        document.getElementById("supertrend").textContent =
+          selected.supertrend || "--";
+        document.getElementById("volume-status").textContent =
+          selected.volume_status || "--";
+
+        document.getElementById("ltp").textContent = option.ltp ?? "--";
+        document.getElementById("change").textContent = option.change ?? "--";
+        document.getElementById("change-pct").textContent =
+          option.change_pct ?? "--";
+        document.getElementById("volume").textContent = option.volume ?? "--";
+        document.getElementById("oi").textContent = option.oi ?? "--";
+        document.getElementById("change-oi").textContent =
+          option.change_oi ?? "--";
+        document.getElementById("bid").textContent = option.bid ?? "--";
+        document.getElementById("ask").textContent = option.ask ?? "--";
+        document.getElementById("iv").textContent = option.iv ?? "--";
+
+        const summary = document.getElementById("analysis-summary");
+        summary.innerHTML = `
+          <div class="status-chip">${selected.trend || "Trend"} </div>
+          <div class="status-chip">${selected.momentum || "Momentum"} </div>
+          <div class="status-chip">${selected.supertrend || "Supertrend"} </div>
+          <div class="status-chip">${selected.status || "Status"} </div>
+          <div class="status-chip">RSI ${selected.rsi ?? "--"} </div>
+          <div class="status-chip">ADX ${selected.adx ?? "--"} </div>
+          <div class="status-chip">MA20 ${selected.ma20 ?? "--"} </div>
+          <div class="status-chip">MA50 ${selected.ma50 ?? "--"} </div>
+          <div class="status-chip">Support ${selected.support ?? "--"} </div>
+          <div class="status-chip">Resistance ${selected.resistance ?? "--"} </div>
+        `;
+      }
+
+      loadOptionDetail();
+    </script>
+  </body>
+</html>

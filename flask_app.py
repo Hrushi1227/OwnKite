@@ -1156,6 +1156,33 @@ def market_analysis_api():
         for row in enriched_chain:
             row["is_atm"] = row.get("strike") == atm_strike
 
+        # Transform option chain to paired format (CE/PE by strike)
+        def transform_chain_to_paired(chain, atm):
+            """Group individual CE/PE instruments into paired rows by strike."""
+            strike_map = {}
+            for inst in chain:
+                strike = inst.get("strike")
+                if strike is None:
+                    continue
+                if strike not in strike_map:
+                    strike_map[strike] = {"strike": strike, "is_atm": strike == atm}
+                
+                opt_type = inst.get("instrument_type", "").upper()
+                prefix = "ce_" if opt_type == "CE" else "pe_" if opt_type == "PE" else None
+                if prefix:
+                    strike_map[strike][f"{prefix}ltp"] = inst.get("ltp", 0)
+                    strike_map[strike][f"{prefix}oi"] = inst.get("oi", 0)
+                    strike_map[strike][f"{prefix}volume"] = inst.get("volume", 0)
+                    strike_map[strike][f"{prefix}change_oi"] = inst.get("change_oi", 0)
+                    strike_map[strike][f"{prefix}bid"] = inst.get("bid", 0)
+                    strike_map[strike][f"{prefix}ask"] = inst.get("ask", 0)
+            
+            # Sort by strike and return
+            return sorted(strike_map.values(), key=lambda x: x["strike"])
+        
+        paired_chain = transform_chain_to_paired(enriched_chain, atm_strike)
+        logging.info("[RESPONSE] Paired chain has %d rows", len(paired_chain))
+
         # Build final response
         logging.info("[RESPONSE] Building final response...")
         response = {
@@ -1172,7 +1199,7 @@ def market_analysis_api():
             },
             "pivots": pivots,
             "nearest_options": nearest_options,
-            "option_chain": enriched_chain[:11] if enriched_chain else [],
+            "option_chain": paired_chain[:11] if paired_chain else [],
             "liquidity": overall_liquidity,
             "refresh_interval_seconds": 15 if market_timing["status"] == "open" else 60,
         }

@@ -947,6 +947,11 @@
         
         const data = await res.json();
         console.log('[DASHBOARD] API response:', data);
+        console.log('[DASHBOARD] NEAREST CE:', data.nearest_options?.CE);
+        console.log('[DASHBOARD] NEAREST PE:', data.nearest_options?.PE);
+        console.log('[DASHBOARD] OPTION CHAIN:', data.option_chain);
+        console.log('[DASHBOARD] INDICATORS:', data.indicators);
+        console.log('[DASHBOARD] PIVOTS:', data.pivots);
         liveData = data;
         
         // Check for errors in response (even with 200 status)
@@ -979,34 +984,27 @@
           expirySelect.innerHTML = '<option value="">No expiries - sync instruments</option>';
         }
         
-        // Check market status
+        // Update market status in decision panel if pre-market/closed
         if (data.market_status !== 'open') {
+          // Show market status in decision but CONTINUE to render all available data
           updateDecision({
-            signal: 'WAIT',
-            summary: data.market_message || 'Market is closed',
-            confidence: 'N/A',
+            signal: data.decision?.signal || 'WAIT',
+            summary: data.decision?.summary || data.market_message || 'Market is closed',
+            confidence: data.decision?.confidence || 'N/A',
             reason: data.decision?.reason || `Market status: ${data.market_status}. ${data.market_message || ''}`,
-            confirmations: [],
-            conflicts: [data.market_status || 'Market closed']
+            confirmations: data.decision?.confirmations || [],
+            conflicts: data.decision?.conflicts || [data.market_status || 'Market closed']
           });
-          // Still try to show available data (previous close, etc.)
-          if (data.spot_price && data.spot_price > 0) {
-            updatePrice(data);
-          } else {
-            document.getElementById('price-value').textContent = data.previous_nifty_close ? formatNum(data.previous_nifty_close, 2) : '--';
-            document.getElementById('price-change').textContent = 'Previous Close';
-          }
-          btn.classList.remove('loading');
-          return;
+        } else {
+          // Update decision for open market
+          updateDecision(data.decision || {});
         }
         
-        // Update price
+        // ALWAYS update price (use spot_price or previous_close)
         updatePrice(data);
         
-        // Update decision
-        updateDecision(data.decision || {});
-        
-        // Update nearest options
+        // ALWAYS update nearest options - don't skip on pre-market
+        console.log('[DASHBOARD] Calling updateNearestOptions with:', data.nearest_options);
         updateNearestOptions(data.nearest_options || {});
         
         // Update indicators

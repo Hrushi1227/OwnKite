@@ -584,3 +584,147 @@ def calculate_all_indicators(candles: list[dict[str, Any]]) -> dict[str, Any]:
             result["momentum"] = "neutral"
     
     return result
+
+
+# ---------------------------------------------------------------------------
+# API-Friendly Wrappers for Dashboard
+# ---------------------------------------------------------------------------
+
+
+def calculate_indicators(candles: list[dict[str, Any]], spot_price: float = 0.0) -> dict[str, Any]:
+    """Calculate indicators for the dashboard API.
+    
+    Returns a dict with indicator values and signals for UI display.
+    
+    Args:
+        candles: List of OHLCV candles.
+        spot_price: Current spot price for signal calculation.
+        
+    Returns:
+        Dict with ma20, ma50, rsi, adx, supertrend, vwap + signals.
+    """
+    raw = calculate_all_indicators(candles)
+    
+    # Build UI-friendly response with signals
+    result = {
+        "ma20": raw.get("ma20"),
+        "ma50": raw.get("ma50"),
+        "rsi": raw.get("rsi14"),
+        "adx": raw.get("adx14"),
+        "plus_di": raw.get("plus_di"),
+        "minus_di": raw.get("minus_di"),
+        "supertrend": raw.get("supertrend"),
+        "vwap": raw.get("vwap"),
+        "volume": raw.get("volume"),
+    }
+    
+    # Add trend signal (MA20 vs MA50)
+    ma20 = raw.get("ma20")
+    ma50 = raw.get("ma50")
+    if ma20 and ma50:
+        if spot_price > ma20 > ma50:
+            result["trend_signal"] = "Bullish"
+        elif spot_price < ma20 < ma50:
+            result["trend_signal"] = "Bearish"
+        elif spot_price > ma20:
+            result["trend_signal"] = "Above MA20"
+        elif spot_price < ma20:
+            result["trend_signal"] = "Below MA20"
+        else:
+            result["trend_signal"] = "Neutral"
+    else:
+        result["trend_signal"] = None
+    
+    # Add RSI signal
+    rsi = raw.get("rsi14")
+    if rsi is not None:
+        if rsi >= 70:
+            result["rsi_signal"] = "Overbought"
+        elif rsi >= 60:
+            result["rsi_signal"] = "Bullish"
+        elif rsi <= 30:
+            result["rsi_signal"] = "Oversold"
+        elif rsi <= 40:
+            result["rsi_signal"] = "Bearish"
+        else:
+            result["rsi_signal"] = "Neutral"
+    else:
+        result["rsi_signal"] = None
+    
+    # Add ADX signal
+    adx = raw.get("adx14")
+    plus_di = raw.get("plus_di")
+    minus_di = raw.get("minus_di")
+    if adx is not None and plus_di is not None and minus_di is not None:
+        if adx >= 25:
+            if plus_di > minus_di:
+                result["adx_signal"] = "Strong Bullish"
+            else:
+                result["adx_signal"] = "Strong Bearish"
+        elif adx >= 20:
+            result["adx_signal"] = "Trending"
+        else:
+            result["adx_signal"] = "Weak/Range"
+    else:
+        result["adx_signal"] = None
+    
+    # Add Supertrend signal
+    st_trend = raw.get("supertrend_trend")
+    st_value = raw.get("supertrend")
+    if st_trend:
+        if st_trend == "bullish":
+            result["supertrend_signal"] = "Buy"
+        else:
+            result["supertrend_signal"] = "Sell"
+    else:
+        result["supertrend_signal"] = None
+    
+    # Add VWAP signal
+    vwap = raw.get("vwap")
+    if vwap and spot_price > 0:
+        if spot_price > vwap * 1.002:  # > 0.2% above
+            result["vwap_signal"] = "Above VWAP"
+        elif spot_price < vwap * 0.998:  # < 0.2% below
+            result["vwap_signal"] = "Below VWAP"
+        else:
+            result["vwap_signal"] = "At VWAP"
+    else:
+        result["vwap_signal"] = None
+    
+    return result
+
+
+def calculate_pivot_points(candles: list[dict[str, Any]]) -> dict[str, float]:
+    """Calculate pivot points from previous day's OHLC.
+    
+    Uses the high/low/close from the most recent complete candle
+    to calculate standard pivot points.
+    
+    Args:
+        candles: List of OHLCV candles (oldest to newest).
+        
+    Returns:
+        Dict with pivot, r1, r2, s1, s2 values.
+    """
+    if not candles or len(candles) < 2:
+        return {}
+    
+    # Use the second-to-last candle (most recent complete)
+    prev = candles[-2]
+    high = _safe_float(prev.get("high"))
+    low = _safe_float(prev.get("low"))
+    close = _safe_float(prev.get("close"))
+    
+    if high == 0 or low == 0 or close == 0:
+        return {}
+    
+    pivots = calculate_pivots(high, low, close)
+    
+    # Return simplified version for dashboard
+    return {
+        "pivot": pivots.get("pivot"),
+        "r1": pivots.get("r1"),
+        "r2": pivots.get("r2"),
+        "s1": pivots.get("s1"),
+        "s2": pivots.get("s2"),
+    }

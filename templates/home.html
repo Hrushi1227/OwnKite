@@ -16,78 +16,288 @@
       }
       body {
         font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-        background: #0f1117;
+        background: linear-gradient(135deg, #0f1117 0%, #1a1f2e 100%);
         color: #e2e8f0;
         min-height: 100vh;
       }
       .home-container {
-        max-width: 1200px;
+        max-width: 1100px;
         margin: 0 auto;
-        padding: 32px 20px 60px;
+        padding: 32px 24px 60px;
+      }
+
+      /* Hero Section */
+      .hero-section {
+        text-align: center;
+        margin-bottom: 48px;
+        padding: 40px 20px;
+        background: linear-gradient(135deg, rgba(246, 173, 85, 0.08) 0%, rgba(237, 137, 54, 0.04) 100%);
+        border-radius: 24px;
+        border: 1px solid rgba(246, 173, 85, 0.15);
       }
       .home-title {
-        font-size: 22px;
-        font-weight: 600;
-        color: #f6ad55;
-        margin-bottom: 4px;
+        font-size: 36px;
+        font-weight: 700;
+        background: linear-gradient(135deg, #f6ad55 0%, #ed8936 50%, #dd6b20 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        margin-bottom: 12px;
       }
       .home-subtitle {
-        font-size: 13px;
-        color: #718096;
+        font-size: 16px;
+        color: #a0aec0;
         margin-bottom: 32px;
       }
-      .category-section {
-        margin-bottom: 36px;
+
+      /* Quick Stats */
+      .stats-row {
+        display: flex;
+        gap: 16px;
+        justify-content: center;
+        flex-wrap: wrap;
       }
-      .category-label {
+      .stat-card {
+        background: rgba(26, 31, 46, 0.8);
+        border: 1px solid #2d3748;
+        border-radius: 16px;
+        padding: 20px 28px;
+        min-width: 160px;
+        text-align: center;
+        backdrop-filter: blur(8px);
+        transition: all 0.2s;
+      }
+      .stat-card:hover {
+        border-color: #4a5568;
+        transform: translateY(-2px);
+      }
+      .stat-card.clickable {
+        cursor: pointer;
+      }
+      .stat-icon {
+        font-size: 24px;
+        margin-bottom: 8px;
+      }
+      .stat-label {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #718096;
+        margin-bottom: 6px;
+      }
+      .stat-value {
+        font-size: 16px;
+        font-weight: 600;
+        color: #e2e8f0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+      .stat-value.connected { color: #48bb78; }
+      .stat-value.disconnected { color: #fc8181; }
+      .stat-value.open { color: #48bb78; }
+      .stat-value.closed { color: #718096; }
+      .stat-value.pre-market { color: #f6ad55; }
+
+      /* Main Card */
+      .main-card-section {
+        margin-bottom: 48px;
+      }
+      .main-card {
+        background: linear-gradient(135deg, #1a1f2e 0%, #232b3d 100%);
+        border: 1px solid #2d3748;
+        border-radius: 24px;
+        padding: 40px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 32px;
+        align-items: center;
+        text-decoration: none;
+        color: inherit;
+        transition: all 0.3s;
+        position: relative;
+        overflow: hidden;
+      }
+      .main-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(90deg, #f6ad55, #ed8936, #dd6b20);
+      }
+      .main-card:hover {
+        border-color: #f6ad55;
+        transform: translateY(-4px);
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+      }
+      .main-card-content {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .main-card-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
         font-size: 11px;
         font-weight: 700;
-        letter-spacing: 1.2px;
         text-transform: uppercase;
-        color: #718096;
-        margin-bottom: 12px;
-        padding-bottom: 6px;
-        border-bottom: 1px solid #2d3748;
+        letter-spacing: 1px;
+        color: #48bb78;
+        background: rgba(72, 187, 120, 0.15);
+        padding: 6px 14px;
+        border-radius: 8px;
+        width: fit-content;
       }
-      .card-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      .main-card-name {
+        font-size: 28px;
+        font-weight: 700;
+        color: #e2e8f0;
+      }
+      .main-card-desc {
+        font-size: 15px;
+        color: #a0aec0;
+        line-height: 1.6;
+        max-width: 550px;
+      }
+      .main-card-features {
+        display: flex;
         gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 8px;
       }
-      .module-card {
+      .feature-tag {
+        font-size: 12px;
+        font-weight: 500;
+        color: #e2e8f0;
+        background: rgba(99, 179, 237, 0.15);
+        padding: 6px 12px;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .feature-tag i {
+        color: #63b3ed;
+        font-size: 11px;
+      }
+      .main-card-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #f6ad55;
+        margin-top: 12px;
+      }
+      .main-card-cta i {
+        transition: transform 0.2s;
+      }
+      .main-card:hover .main-card-cta i {
+        transform: translateX(4px);
+      }
+      .main-card-icon {
+        font-size: 80px;
+        color: #f6ad55;
+        opacity: 0.6;
+      }
+
+      /* Quick Links */
+      .quick-links-section {
+        margin-bottom: 32px;
+      }
+      .section-title {
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1.5px;
+        color: #718096;
+        margin-bottom: 20px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .section-title::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: linear-gradient(90deg, #2d3748, transparent);
+      }
+      .quick-links-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 16px;
+      }
+      .quick-link-card {
         background: #1a1f2e;
         border: 1px solid #2d3748;
-        border-radius: 10px;
-        padding: 18px 16px;
+        border-radius: 16px;
+        padding: 24px;
         text-decoration: none;
         color: inherit;
         display: flex;
-        flex-direction: column;
-        gap: 8px;
-        transition:
-          border-color 0.15s,
-          background 0.15s,
-          transform 0.1s;
-        cursor: pointer;
+        align-items: flex-start;
+        gap: 16px;
+        transition: all 0.2s;
       }
-      .module-card:hover {
-        border-color: #f6ad55;
+      .quick-link-card:hover {
+        border-color: #4a5568;
         background: #1e2535;
         transform: translateY(-2px);
       }
-      .module-card .card-icon {
-        font-size: 22px;
-        line-height: 1;
+      .quick-link-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        flex-shrink: 0;
       }
-      .module-card .card-name {
-        font-size: 14px;
+      .quick-link-icon.orange { background: rgba(246, 173, 85, 0.15); color: #f6ad55; }
+      .quick-link-icon.blue { background: rgba(99, 179, 237, 0.15); color: #63b3ed; }
+      .quick-link-icon.green { background: rgba(72, 187, 120, 0.15); color: #48bb78; }
+      .quick-link-icon.purple { background: rgba(183, 148, 244, 0.15); color: #b794f4; }
+      .quick-link-content {
+        flex: 1;
+      }
+      .quick-link-name {
+        font-size: 15px;
         font-weight: 600;
         color: #e2e8f0;
+        margin-bottom: 4px;
       }
-      .module-card .card-desc {
-        font-size: 11px;
+      .quick-link-desc {
+        font-size: 13px;
         color: #718096;
         line-height: 1.4;
+      }
+
+      /* Footer info */
+      .footer-info {
+        text-align: center;
+        padding: 32px 20px;
+        color: #4a5568;
+        font-size: 12px;
+      }
+      .footer-info a {
+        color: #718096;
+        text-decoration: none;
+      }
+      .footer-info a:hover {
+        color: #f6ad55;
+      }
+
+      @media (max-width: 768px) {
+        .main-card { grid-template-columns: 1fr; padding: 28px; }
+        .main-card-icon { display: none; }
+        .stats-row { flex-direction: column; align-items: stretch; }
+        .stat-card { min-width: auto; }
       }
     </style>
   </head>
@@ -95,155 +305,156 @@
     {% include '_header_partial.html' %}
 
     <div class="home-container">
-      <div class="home-title">Trading System</div>
-      <div class="home-subtitle">Select a module to get started</div>
-
-      <!-- Positions & Monitoring -->
-      <div class="category-section">
-        <div class="category-label">Positions &amp; Monitoring</div>
-        <div class="card-grid">
-          <a href="/positions" class="module-card">
-            <div class="card-icon">📊</div>
-            <div class="card-name">NIFTY Positions</div>
-            <div class="card-desc">
-              Live NIFTY options positions with greeks and IV
+      <!-- Hero Section -->
+      <div class="hero-section">
+        <div class="home-title">Trading System</div>
+        <div class="home-subtitle">Real-time market analysis powered by Zerodha Kite Connect</div>
+        
+        <div class="stats-row">
+          <div class="stat-card clickable" onclick="document.getElementById('app-header-connect-btn')?.click()" id="home-kite-card">
+            <div class="stat-icon">🔗</div>
+            <div class="stat-label">Kite Connection</div>
+            <div class="stat-value disconnected" id="home-kite-status">
+              <i class="fas fa-circle" style="font-size:8px"></i> Checking...
             </div>
-          </a>
-          <a href="/sensex_positions" class="module-card">
-            <div class="card-icon">📈</div>
-            <div class="card-name">SENSEX Positions</div>
-            <div class="card-desc">
-              Live SENSEX options positions with greeks and IV
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">📈</div>
+            <div class="stat-label">Market Status</div>
+            <div class="stat-value" id="home-market-status">
+              <i class="fas fa-circle" style="font-size:8px"></i> Loading...
             </div>
-          </a>
-          <a href="/api-monitor" class="module-card">
-            <div class="card-icon">🔍</div>
-            <div class="card-name">API Monitor</div>
-            <div class="card-desc">
-              Zerodha API call metrics and rate limit tracking
-            </div>
-          </a>
-          <a href="/duplicate-orders" class="module-card">
-            <div class="card-icon">⚠️</div>
-            <div class="card-name">Duplicate Orders</div>
-            <div class="card-desc">
-              Detect and cancel duplicate algo orders within 2% price
-            </div>
-          </a>
-          <a href="/position-guard" class="module-card">
-            <div class="card-icon">🛡️</div>
-            <div class="card-name">Position Guard</div>
-            <div class="card-desc">
-              Symbols with unreviewed long exposure across position, orders
-              &amp; GTTs
-            </div>
-          </a>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">⚙️</div>
+            <div class="stat-label">Trading Mode</div>
+            <div class="stat-value" id="home-trading-mode">—</div>
+          </div>
         </div>
       </div>
 
-      <!-- Trading Strategies -->
-      <div class="category-section">
-        <div class="category-label">Trading Strategies</div>
-        <div class="card-grid">
-          <a href="/wave-extractor" class="module-card">
-            <div class="card-icon">🌊</div>
-            <div class="card-name">Wave Extractor</div>
-            <div class="card-desc">
-              Gap trading automation and order management
+      <!-- Main Feature Card -->
+      <div class="main-card-section">
+        <a href="/market-analysis" class="main-card">
+          <div class="main-card-content">
+            <div class="main-card-badge">
+              <i class="fas fa-bolt"></i> Live Analysis
             </div>
-          </a>
-          <a href="/survivor" class="module-card">
-            <div class="card-icon">🎯</div>
-            <div class="card-name">Survivor</div>
-            <div class="card-desc">Stock single-leg strategy for BANKNIFTY</div>
-          </a>
-          <a href="/expiry_trade" class="module-card">
-            <div class="card-icon">📅</div>
-            <div class="card-name">Expiry Trade</div>
-            <div class="card-desc">
-              Expiry day strategy with Stoch RSI signals
+            <div class="main-card-name">Market Analysis Assistant</div>
+            <div class="main-card-desc">
+              Get real-time CE/PE setup recommendations for NIFTY, BANKNIFTY, and SENSEX. 
+              Combines technical indicators, liquidity scoring, and option chain analysis 
+              to help you make informed trading decisions.
             </div>
-          </a>
-          <a href="/covered_calls/" class="module-card">
-            <div class="card-icon">☂️</div>
-            <div class="card-name">Covered Calls</div>
-            <div class="card-desc">
-              Sell OTM CE options against held equity to earn premium
+            <div class="main-card-features">
+              <span class="feature-tag"><i class="fas fa-check"></i> Live Quotes</span>
+              <span class="feature-tag"><i class="fas fa-check"></i> Technical Indicators</span>
+              <span class="feature-tag"><i class="fas fa-check"></i> Liquidity Score</span>
+              <span class="feature-tag"><i class="fas fa-check"></i> Option Chain</span>
+              <span class="feature-tag"><i class="fas fa-check"></i> Multi-Index Support</span>
             </div>
-          </a>
-        </div>
+            <div class="main-card-cta">
+              Open Market Analysis <i class="fas fa-arrow-right"></i>
+            </div>
+          </div>
+          <div class="main-card-icon">
+            <i class="fas fa-chart-line"></i>
+          </div>
+        </a>
       </div>
 
-      <!-- Exit Management -->
-      <div class="category-section">
-        <div class="category-label">Exit Management</div>
-        <div class="card-grid">
-          <a href="/early-exit" class="module-card">
-            <div class="card-icon">🚪</div>
-            <div class="card-name">Early Exit — NIFTY</div>
-            <div class="card-desc">
-              Set up GTT exit orders for NIFTY options
-            </div>
-          </a>
-          <a href="/early-exit-sensex" class="module-card">
-            <div class="card-icon">🚪</div>
-            <div class="card-name">Early Exit — SENSEX</div>
-            <div class="card-desc">
-              Set up GTT exit orders for SENSEX options
-            </div>
-          </a>
-        </div>
-      </div>
-
-      <!-- Analysis & Research -->
-      <div class="category-section">
-        <div class="category-label">Analysis &amp; Research</div>
-        <div class="card-grid">
-          <a href="/market-analysis" class="module-card">
-            <div class="card-icon">📈</div>
-            <div class="card-name">Market Analysis</div>
-            <div class="card-desc">
-              Live NIFTY, BANKNIFTY and SENSEX trend and nearest CE/PE scan
-            </div>
-          </a>
-          <a href="/trade-journal" class="module-card">
-            <div class="card-icon">📋</div>
-            <div class="card-name">Trade Journal</div>
-            <div class="card-desc">
-              Daily P&amp;L, market conditions and trade notes
-            </div>
-          </a>
-          <a href="/tradebook-analysis" class="module-card">
-            <div class="card-icon">📊</div>
-            <div class="card-name">Tradebook Analysis</div>
-            <div class="card-desc">
-              Analyze weekly/monthly expiries and margin from CSV
-            </div>
-          </a>
-          <a href="/swing-levels/" class="module-card">
-            <div class="card-icon">📈</div>
-            <div class="card-name">Swing Levels</div>
-            <div class="card-desc">
-              Weighted support/resistance from 3-min swing reversals
-            </div>
-          </a>
-          <a href="/cas_tracker/" class="module-card">
-            <div class="card-icon">🧾</div>
-            <div class="card-name">CAS Tracker</div>
-            <div class="card-desc">
-              NIFTY Consolidated Account Statement order tracking
-            </div>
-          </a>
-          <a href="/nifty_contributors" class="module-card">
-            <div class="card-icon">📊</div>
-            <div class="card-name">NIFTY Contributors</div>
-            <div class="card-desc">
-              Live index impact of NIFTY 50 constituent stocks
-            </div>
-          </a>
-        </div>
+      <!-- Quick Link -->
+      <div style="text-align: center; margin-bottom: 32px;">
+        <a href="/admin/instruments" style="display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; background: #1a1f2e; border: 1px solid #2d3748; border-radius: 12px; text-decoration: none; color: #e2e8f0; font-size: 14px; font-weight: 500; transition: all 0.2s;">
+          <i class="fas fa-database" style="color: #63b3ed;"></i>
+          Instrument Database
+          <i class="fas fa-arrow-right" style="color: #718096; font-size: 12px;"></i>
+        </a>
       </div>
     </div>
+
     {% include '_footer_partial.html' %}
+
+    <script>
+    (function() {
+      // Update Kite status
+      function updateHomeKiteStatus() {
+        fetch('/api/session_status')
+          .then(r => r.json())
+          .then(data => {
+            const el = document.getElementById('home-kite-status');
+            const card = document.getElementById('home-kite-card');
+            if (!el) return;
+            if (data.authenticated) {
+              el.innerHTML = '<i class="fas fa-circle" style="font-size:8px"></i> Connected';
+              el.className = 'stat-value connected';
+              card.style.cursor = 'default';
+            } else {
+              el.innerHTML = '<i class="fas fa-circle" style="font-size:8px"></i> Disconnected';
+              el.className = 'stat-value disconnected';
+              card.style.cursor = 'pointer';
+            }
+          })
+          .catch(() => {
+            const el = document.getElementById('home-kite-status');
+            if (el) {
+              el.innerHTML = '<i class="fas fa-circle" style="font-size:8px"></i> Unknown';
+              el.className = 'stat-value';
+            }
+          });
+      }
+
+      // Update market status
+      function updateMarketStatus() {
+        const now = new Date();
+        const ist = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+        const day = ist.getDay();
+        const hours = ist.getHours();
+        const mins = ist.getMinutes();
+        const timeVal = hours * 60 + mins;
+
+        const el = document.getElementById('home-market-status');
+        if (!el) return;
+
+        if (day === 0 || day === 6) {
+          el.innerHTML = '<i class="fas fa-circle" style="font-size:8px"></i> Weekend';
+          el.className = 'stat-value closed';
+        } else if (timeVal < 9 * 60 + 15) {
+          el.innerHTML = '<i class="fas fa-circle" style="font-size:8px"></i> Pre-Market';
+          el.className = 'stat-value pre-market';
+        } else if (timeVal >= 15 * 60 + 30) {
+          el.innerHTML = '<i class="fas fa-circle" style="font-size:8px"></i> Closed';
+          el.className = 'stat-value closed';
+        } else {
+          el.innerHTML = '<i class="fas fa-circle" style="font-size:8px"></i> Open';
+          el.className = 'stat-value open';
+        }
+      }
+
+      // Update trading mode
+      function updateTradingMode() {
+        fetch('/api/trading_mode')
+          .then(r => r.ok ? r.json() : null)
+          .then(data => {
+            const el = document.getElementById('home-trading-mode');
+            if (!el || !data) return;
+            if (data.live_trading) {
+              el.innerHTML = '🔴 LIVE';
+              el.style.color = '#fc8181';
+            } else {
+              el.innerHTML = '🟡 DRY-RUN';
+              el.style.color = '#f6ad55';
+            }
+          })
+          .catch(() => {});
+      }
+
+      updateHomeKiteStatus();
+      updateMarketStatus();
+      updateTradingMode();
+      setInterval(updateHomeKiteStatus, 60000);
+      setInterval(updateMarketStatus, 60000);
+    })();
+    </script>
   </body>
 </html>

@@ -1037,6 +1037,22 @@ def get_kite_token() -> Optional[str]:
         conn.close()
 
 
+def delete_kite_token() -> None:
+    """Delete the stored Kite access_token from the database."""
+    init_db()
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM kite_session_tokens")
+        conn.commit()
+        logger.info("Kite session token deleted from DB")
+    except sqlite3.Error as exc:
+        conn.rollback()
+        logger.error("Failed to delete Kite session token: %s", exc)
+    finally:
+        conn.close()
+
+
 # ---------------------------------------------------------------------------
 # Public: clear_db  (admin / testing only)
 # ---------------------------------------------------------------------------

@@ -16,7 +16,7 @@ from random import randint
 import functools
 from requests.exceptions import ReadTimeout, ConnectionError as RequestsConnectionError, SSLError
 from kiteconnect import exceptions as kite_exceptions
-import greeks_lib as mibian
+import mibian
 
 try:
     from pymemcache.client.base import Client as _MemcacheClient
@@ -72,7 +72,6 @@ def is_market_open() -> bool:
 
 
 import instrument_cache
-from kite_api_monitor import MonitoredKite
 
 
 def retry_with_backoff(
@@ -1019,7 +1018,7 @@ already_updating_order = 0
 
 
 
-kite = MonitoredKite(KiteConnect(api_key=api_key))
+kite = KiteConnect(api_key=api_key)
 website="https://kite.trade/connect/login?api_key="+api_key
 print(website) # This is link used to show the website to get access token
 print("-------------------------")
@@ -1477,18 +1476,13 @@ def invalidate_positions_cache():
 
 
 def _invalidate_all_positions_caches() -> None:
-    """Invalidate both the common_lib and MonitoredKite positions caches.
+    """Invalidate the positions cache.
 
     Call this after any order execution or cancellation so that the next
     kite.positions() / get_cached_positions() call fetches live data instead
     of returning a stale pre-fill snapshot.
     """
     invalidate_positions_cache()
-    try:
-        from kite_api_monitor import invalidate_positions_cache as _inv_monitor
-        _inv_monitor()
-    except Exception as _exc:
-        logging.warning("Could not invalidate MonitoredKite positions cache: %s", _exc)
 
 
 # Order History Cache

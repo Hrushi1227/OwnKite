@@ -1,0 +1,32 @@
+[kite_login_details]
+api_key = YOUR_API_KEY_HERE
+api_secret = YOUR_API_SECRET_HERE
+
+[option_details]
+current_volatility = 13
+interest_rate = 16
+min_bank_nifty_delta = -3000
+max_bank_nifty_delta = 1000
+min_nifty_delta = -2000
+max_nifty_delta = 2000
+delta_calculation_days = 5
+
+[others]
+cool_off_time = 10
+order_gtt_regular = regular
+gtt_trigger_buffer_pct = 0.05
+
+[gatekeeper]
+username = YOUR_USERNAME_HERE
+password = YOUR_PASSWORD_HERE
+
+[notifications]
+server_base_url = http://127.0.0.1:5010
+
+[safety]
+live_trading = false
+
+[greeks]
+library = mibian
+shadow_compare = false
+shadow_tolerance = 0.005
